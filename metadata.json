@@ -1,0 +1,6 @@
+{
+  "name": "MEDICAMP",
+  "description": "Bilingual Malayalam and English Medical Camp Registration Portal with QR pass generation and Firebase Realtime Database.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
