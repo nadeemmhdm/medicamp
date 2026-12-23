@@ -1,6 +1,6 @@
 {
-  "name": "MEDICAMP",
-  "description": "Bilingual Malayalam and English Medical Camp Registration Portal with QR pass generation and Firebase Realtime Database.",
+  "name": "Poomukham Charitable Trust",
+  "description": "Official website and medical camp registration portal for Poomukham Charitable Trust, Kochanoor, Kerala. Together for a Better Community.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

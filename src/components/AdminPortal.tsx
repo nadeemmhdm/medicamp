@@ -4,28 +4,41 @@ import {
   AlertCircle,
   CheckCircle2,
   Download,
+  Eye,
+  EyeOff,
+  Image as ImageIcon,
   Loader2,
   LogOut,
+  MessageCircle,
   QrCode,
+  RotateCcw,
   Search,
   ShieldAlert,
 } from 'lucide-react';
+import { DEFAULT_BANNER_IMAGE, DEFAULT_HERO_IMAGE } from '../data/defaults';
 import { TRANSLATIONS } from '../i18n/translations';
 import { isFirebaseConfigured } from '../lib/firebase';
 import {
   checkIsAdmin,
   markRegistrationCheckedIn,
   saveBannerConfig,
+  saveConfirmationMessageTemplate,
   saveDepartmentsConfig,
+  saveDoctorNamesVisibility,
+  saveHeroConfig,
   signInStaff,
   signOutStaff,
   subscribeAuthState,
   subscribeRegistrations,
 } from '../services/campService';
+import { UiverseLoader } from './UiverseLoader';
+import { RegistrationConfirmationModal } from './RegistrationConfirmationModal';
 import type {
   BannerConfig,
   CampSettings,
+  ConfirmationMessageTemplate,
   DepartmentConfig,
+  HeroConfig,
   Language,
   RegistrationRecord,
 } from '../types/medicamp';
@@ -35,7 +48,7 @@ interface AdminPortalProps {
   settings: CampSettings;
 }
 
-type AdminTab = 'registrations' | 'banner' | 'departments';
+type AdminTab = 'registrations' | 'banner' | 'departments' | 'confirmationMessage';
 
 function csvEscape(value: string | number | boolean | undefined): string {
   const str = String(value ?? '');
@@ -60,6 +73,7 @@ export function AdminPortal({ language, settings }: AdminPortalProps) {
   const [activeTab, setActiveTab] = useState<AdminTab>('registrations');
   const [registrations, setRegistrations] = useState<RegistrationRecord[]>([]);
   const [regError, setRegError] = useState<string | null>(null);
+  const [confirmationRecord, setConfirmationRecord] = useState<RegistrationRecord | null>(null);
 
   const [searchQuery, setSearchQuery] = useState('');
   const [deptFilter, setDeptFilter] = useState('all');
@@ -67,18 +81,70 @@ export function AdminPortal({ language, settings }: AdminPortalProps) {
   const [qrStatusMsg, setQrStatusMsg] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
 
   const [bannerDraft, setBannerDraft] = useState<BannerConfig>(settings.banner);
+  const [heroDraft, setHeroDraft] = useState<HeroConfig>(
+    settings.hero ?? {
+      imageUrl: DEFAULT_HERO_IMAGE,
+      altText: 'Poomukham Charitable Trust, Kochanoor',
+      useCustomImage: false,
+    }
+  );
   const [deptsDraft, setDeptsDraft] = useState<DepartmentConfig[]>(settings.departments);
+  const [confirmationMessageDraft, setConfirmationMessageDraft] =
+    useState<ConfirmationMessageTemplate>(
+      settings.confirmationMessage ?? {
+        instructionsEn: '',
+        instructionsMl: '',
+      }
+    );
+  const [showDoctorNamesDraft, setShowDoctorNamesDraft] = useState(
+    settings.showDoctorNames !== false
+  );
   const [savingBanner, setSavingBanner] = useState(false);
+  const [savingHero, setSavingHero] = useState(false);
   const [savingDepts, setSavingDepts] = useState(false);
+  const [savingConfirmationMessage, setSavingConfirmationMessage] = useState(false);
+  const [confirmationMessageError, setConfirmationMessageError] = useState<string | null>(null);
+  const [savingDoctorVisibility, setSavingDoctorVisibility] = useState(false);
+  const [doctorVisibilityError, setDoctorVisibilityError] = useState<string | null>(null);
   const [saveFeedback, setSaveFeedback] = useState<string | null>(null);
+  const [bannerPreviewState, setBannerPreviewState] = useState<'loading' | 'loaded' | 'error'>('loading');
+  const [heroPreviewState, setHeroPreviewState] = useState<'loading' | 'loaded' | 'error'>('loading');
 
   useEffect(() => {
     setBannerDraft(settings.banner);
   }, [settings.banner]);
 
   useEffect(() => {
+    if (settings.hero) {
+      setHeroDraft(settings.hero);
+    }
+  }, [settings.hero]);
+
+  useEffect(() => {
     setDeptsDraft(settings.departments);
   }, [settings.departments]);
+
+  useEffect(() => {
+    if (settings.confirmationMessage) {
+      setConfirmationMessageDraft(settings.confirmationMessage);
+    }
+  }, [settings.confirmationMessage]);
+
+  useEffect(() => {
+    setShowDoctorNamesDraft(settings.showDoctorNames !== false);
+  }, [settings.showDoctorNames]);
+
+  useEffect(() => {
+    setBannerPreviewState(bannerDraft.imageUrl?.trim() ? 'loading' : 'error');
+  }, [bannerDraft.imageUrl]);
+
+  useEffect(() => {
+    const activeHeroUrl =
+      heroDraft.useCustomImage && heroDraft.imageUrl?.trim()
+        ? heroDraft.imageUrl.trim()
+        : DEFAULT_HERO_IMAGE;
+    setHeroPreviewState(activeHeroUrl ? 'loading' : 'error');
+  }, [heroDraft.imageUrl, heroDraft.useCustomImage]);
 
   useEffect(() => {
     const unsub = subscribeAuthState(async (currentUser) => {
@@ -135,6 +201,7 @@ export function AdminPortal({ language, settings }: AdminPortalProps) {
         r.registrationId.toLowerCase().includes(q) ||
         r.fullName.toLowerCase().includes(q) ||
         r.mobile.toLowerCase().includes(q) ||
+        (r.houseName ?? '').toLowerCase().includes(q) ||
         r.place.toLowerCase().includes(q)
       );
     });
@@ -147,11 +214,6 @@ export function AdminPortal({ language, settings }: AdminPortalProps) {
     const activeClinics = settings.departments.filter((d) => d.active).length;
     return { total, checkedIn, donors, activeClinics };
   }, [registrations, settings.departments]);
-
-  const handleCheckIn = async (record: RegistrationRecord) => {
-    if (!record.regKey) return;
-    await markRegistrationCheckedIn(record.regKey, record.qrToken);
-  };
 
   const handleVerifyQr = async (e: FormEvent) => {
     e.preventDefault();
@@ -202,6 +264,7 @@ export function AdminPortal({ language, settings }: AdminPortalProps) {
       'Gender',
       'Mobile',
       'Email',
+      'House Name',
       'Place',
       'Has Medical Conditions',
       'Conditions',
@@ -223,6 +286,7 @@ export function AdminPortal({ language, settings }: AdminPortalProps) {
           csvEscape(r.gender),
           csvEscape(r.mobile),
           csvEscape(r.email),
+          csvEscape(r.houseName),
           csvEscape(r.place),
           csvEscape(r.hasMedicalConditions),
           csvEscape((r.medicalConditions ?? []).join('; ')),
@@ -259,6 +323,18 @@ export function AdminPortal({ language, settings }: AdminPortalProps) {
     }
   };
 
+  const handleSaveHero = async (e: FormEvent) => {
+    e.preventDefault();
+    setSavingHero(true);
+    setSaveFeedback(null);
+    try {
+      await saveHeroConfig(heroDraft);
+      setSaveFeedback(copy.admin.savedNotice);
+    } finally {
+      setSavingHero(false);
+    }
+  };
+
   const handleSaveDepartments = async (e: FormEvent) => {
     e.preventDefault();
     setSavingDepts(true);
@@ -268,6 +344,42 @@ export function AdminPortal({ language, settings }: AdminPortalProps) {
       setSaveFeedback(copy.admin.savedNotice);
     } finally {
       setSavingDepts(false);
+    }
+  };
+
+  const handleSaveConfirmationMessage = async (e: FormEvent) => {
+    e.preventDefault();
+    setSavingConfirmationMessage(true);
+    setSaveFeedback(null);
+    setConfirmationMessageError(null);
+    try {
+      await saveConfirmationMessageTemplate(confirmationMessageDraft);
+      setSaveFeedback(copy.admin.savedNotice);
+    } catch (err) {
+      setConfirmationMessageError(
+        err instanceof Error ? err.message : 'Could not save confirmation instructions.'
+      );
+    } finally {
+      setSavingConfirmationMessage(false);
+    }
+  };
+
+  const handleToggleDoctorVisibility = async () => {
+    if (savingDoctorVisibility) return;
+    const nextVisibility = !showDoctorNamesDraft;
+    setSavingDoctorVisibility(true);
+    setDoctorVisibilityError(null);
+    setSaveFeedback(null);
+    try {
+      await saveDoctorNamesVisibility(nextVisibility);
+      setShowDoctorNamesDraft(nextVisibility);
+      setSaveFeedback(copy.admin.savedNotice);
+    } catch (err) {
+      setDoctorVisibilityError(
+        `Could not update doctor name visibility: ${err instanceof Error ? err.message : String(err)}`
+      );
+    } finally {
+      setSavingDoctorVisibility(false);
     }
   };
 
@@ -289,8 +401,11 @@ export function AdminPortal({ language, settings }: AdminPortalProps) {
 
   if (authLoading) {
     return (
-      <div className="flex min-h-[50vh] items-center justify-center">
-        <Loader2 className="h-6 w-6 animate-spin text-teal-700" />
+      <div className="flex min-h-[55vh] items-center justify-center px-4">
+        <UiverseLoader
+          size="md"
+          label={language === 'ml' ? 'പരിശോധിക്കുന്നു...' : 'Verifying access...'}
+        />
       </div>
     );
   }
@@ -438,6 +553,7 @@ export function AdminPortal({ language, settings }: AdminPortalProps) {
             { key: 'registrations', label: copy.admin.tabs.registrations },
             { key: 'banner', label: copy.admin.tabs.banner },
             { key: 'departments', label: copy.admin.tabs.departments },
+            { key: 'confirmationMessage', label: copy.admin.tabs.confirmationMessage },
           ] as Array<{ key: AdminTab; label: string }>
         ).map((tab) => (
           <button
@@ -592,7 +708,9 @@ export function AdminPortal({ language, settings }: AdminPortalProps) {
                           <div className="font-semibold text-slate-900">
                             {reg.fullName} · {reg.age}
                           </div>
-                          <div className="text-xs text-slate-500">{reg.place}</div>
+                          <div className="text-xs text-slate-500">
+                            {[reg.houseName, reg.place].filter(Boolean).join(' · ')}
+                          </div>
                         </td>
                         <td className="whitespace-nowrap px-4 py-3.5 font-mono text-xs text-slate-700 tabular-nums">
                           {reg.mobile}
@@ -610,19 +728,22 @@ export function AdminPortal({ language, settings }: AdminPortalProps) {
                           {reg.bloodDonationWillingness}
                         </td>
                         <td className="whitespace-nowrap px-4 py-3.5 text-right">
-                          {reg.status === 'checked_in' ? (
-                            <span className="text-xs font-semibold text-teal-700">
-                              {copy.admin.checkedInBadge}
-                            </span>
-                          ) : (
+                          <div className="flex items-center justify-end gap-2">
                             <button
                               type="button"
-                              onClick={() => handleCheckIn(reg)}
-                              className="min-h-[36px] rounded-lg border border-teal-700 px-3 py-1.5 text-xs font-semibold text-teal-800 hover:bg-teal-50"
+                              onClick={() => setConfirmationRecord(reg)}
+                              aria-label={`${language === 'ml' ? 'സ്ഥിരീകരണം അയയ്ക്കുക' : 'Send confirmation'} to ${reg.fullName}`}
+                              className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-green-700 px-3 py-1.5 text-xs font-semibold text-green-800 hover:bg-green-50"
                             >
-                              {copy.admin.checkInButton}
+                              <MessageCircle className="h-3.5 w-3.5" aria-hidden="true" />
+                              {language === 'ml' ? 'അയയ്ക്കുക' : 'Confirm'}
                             </button>
-                          )}
+                            {reg.status === 'checked_in' && (
+                              <span className="text-xs font-semibold text-teal-700">
+                                {copy.admin.checkedInBadge}
+                              </span>
+                            )}
+                          </div>
                         </td>
                       </tr>
                     ))
@@ -634,200 +755,482 @@ export function AdminPortal({ language, settings }: AdminPortalProps) {
         </div>
       )}
 
-      {/* TAB 2: Banner Settings */}
+      {/* TAB 2: Banner & Hero Images */}
       {activeTab === 'banner' && (
-        <form
-          onSubmit={handleSaveBanner}
-          className="mt-6 space-y-5 rounded-2xl border border-slate-200 bg-white p-6 sm:p-8"
-        >
-          <div className="grid gap-5 sm:grid-cols-2">
-            <div>
-              <label className="block text-xs font-semibold text-slate-700">Title (English)</label>
-              <input
-                type="text"
-                required
-                value={bannerDraft.titleEn}
-                onChange={(e) => setBannerDraft({ ...bannerDraft, titleEn: e.target.value })}
-                className="mt-1.5 min-h-[44px] w-full rounded-xl border border-slate-300 px-3.5 text-sm"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-semibold text-slate-700">Title (Malayalam)</label>
-              <input
-                type="text"
-                required
-                value={bannerDraft.titleMl}
-                onChange={(e) => setBannerDraft({ ...bannerDraft, titleMl: e.target.value })}
-                className="mt-1.5 min-h-[44px] w-full rounded-xl border border-slate-300 px-3.5 text-sm"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-semibold text-slate-700">Subtitle (English)</label>
-              <textarea
-                rows={2}
-                value={bannerDraft.subtitleEn}
-                onChange={(e) => setBannerDraft({ ...bannerDraft, subtitleEn: e.target.value })}
-                className="mt-1.5 w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-semibold text-slate-700">Subtitle (Malayalam)</label>
-              <textarea
-                rows={2}
-                value={bannerDraft.subtitleMl}
-                onChange={(e) => setBannerDraft({ ...bannerDraft, subtitleMl: e.target.value })}
-                className="mt-1.5 w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-semibold text-slate-700">Date (English)</label>
-              <input
-                type="text"
-                value={bannerDraft.dateEn}
-                onChange={(e) => setBannerDraft({ ...bannerDraft, dateEn: e.target.value })}
-                className="mt-1.5 min-h-[44px] w-full rounded-xl border border-slate-300 px-3.5 text-sm"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-semibold text-slate-700">Date (Malayalam)</label>
-              <input
-                type="text"
-                value={bannerDraft.dateMl}
-                onChange={(e) => setBannerDraft({ ...bannerDraft, dateMl: e.target.value })}
-                className="mt-1.5 min-h-[44px] w-full rounded-xl border border-slate-300 px-3.5 text-sm"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-semibold text-slate-700">Venue (English)</label>
-              <input
-                type="text"
-                value={bannerDraft.venueEn}
-                onChange={(e) => setBannerDraft({ ...bannerDraft, venueEn: e.target.value })}
-                className="mt-1.5 min-h-[44px] w-full rounded-xl border border-slate-300 px-3.5 text-sm"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-semibold text-slate-700">Venue (Malayalam)</label>
-              <input
-                type="text"
-                value={bannerDraft.venueMl}
-                onChange={(e) => setBannerDraft({ ...bannerDraft, venueMl: e.target.value })}
-                className="mt-1.5 min-h-[44px] w-full rounded-xl border border-slate-300 px-3.5 text-sm"
-              />
-            </div>
-            <div className="sm:col-span-2">
-              <label className="block text-xs font-semibold text-slate-700">
-                Public Banner Image URL (no Firebase Storage required)
-              </label>
-              <input
-                type="url"
-                value={bannerDraft.imageUrl}
-                onChange={(e) => setBannerDraft({ ...bannerDraft, imageUrl: e.target.value })}
-                className="mt-1.5 min-h-[44px] w-full rounded-xl border border-slate-300 px-3.5 font-mono text-xs"
-              />
-            </div>
-          </div>
-
-          <label className="flex cursor-pointer items-center gap-2.5 text-sm font-medium text-slate-800">
-            <input
-              type="checkbox"
-              checked={bannerDraft.visible}
-              onChange={(e) => setBannerDraft({ ...bannerDraft, visible: e.target.checked })}
-              className="h-4 w-4 rounded border-slate-300 text-teal-700"
-            />
-            <span>Show Hero Image Banner on Public Registration Page</span>
-          </label>
-
-          <button
-            type="submit"
-            disabled={savingBanner}
-            className="inline-flex min-h-[46px] items-center gap-2 rounded-xl bg-teal-700 px-6 py-2.5 text-sm font-semibold text-white hover:bg-teal-800 disabled:opacity-60"
+        <div className="mt-6 space-y-6">
+          {/* Card 1: Registration Form Top Banner */}
+          <form
+            onSubmit={handleSaveBanner}
+            className="space-y-6 rounded-2xl border border-slate-200 bg-white p-6 sm:p-8"
           >
-            {savingBanner && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
-            <span>{copy.admin.saveBanner}</span>
-          </button>
-        </form>
+            <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-200 pb-4">
+              <div>
+                <h2 className="text-lg font-bold text-slate-900">
+                  Registration Form Top Banner
+                </h2>
+                <p className="mt-0.5 text-xs text-slate-600">
+                  Change the banner image URL and details shown above the medical camp registration form.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() =>
+                  setBannerDraft({ ...bannerDraft, imageUrl: DEFAULT_BANNER_IMAGE })
+                }
+                className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+              >
+                <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Reset Default Image</span>
+              </button>
+            </div>
+
+            {/* Live Banner Preview (exact image-top, text-bottom card layout) */}
+            <div className="overflow-hidden rounded-xl border border-slate-200 bg-slate-50">
+              {bannerDraft.visible && (
+                <div className="relative min-h-[160px] w-full overflow-hidden border-b border-slate-200 bg-slate-100">
+                  {bannerPreviewState === 'loading' && (
+                    <div className="absolute inset-0 z-10 flex items-center justify-center bg-slate-50">
+                      <UiverseLoader size="sm" label="Loading preview..." />
+                    </div>
+                  )}
+                  {bannerDraft.imageUrl?.trim() && bannerPreviewState !== 'error' ? (
+                    <img
+                      src={bannerDraft.imageUrl.trim()}
+                      alt="Banner preview"
+                      referrerPolicy="no-referrer"
+                      onLoad={() => setBannerPreviewState('loaded')}
+                      onError={() => setBannerPreviewState('error')}
+                      className={`block max-h-[260px] w-full object-cover object-center transition-opacity duration-200 ${
+                        bannerPreviewState === 'loaded' ? 'opacity-100' : 'opacity-0'
+                      }`}
+                    />
+                  ) : (
+                    <div className="flex h-40 flex-col items-center justify-center gap-2 text-slate-500">
+                      <ImageIcon className="h-7 w-7" aria-hidden="true" />
+                      <p className="text-xs font-medium">
+                        {bannerDraft.imageUrl?.trim()
+                          ? 'Could not load image from this URL. Please check the link.'
+                          : 'Enter a public image URL below to preview the banner.'}
+                      </p>
+                    </div>
+                  )}
+                </div>
+              )}
+              <div className="bg-white p-4 sm:p-5">
+                <p className="text-[11px] font-semibold text-teal-800">
+                  Live Preview (Registration Form Header)
+                </p>
+                <p className="mt-1 text-base font-bold text-slate-900">
+                  {language === 'ml' ? bannerDraft.titleMl : bannerDraft.titleEn}
+                </p>
+                <p className="mt-1 text-xs text-slate-600">
+                  {[
+                    language === 'ml' ? bannerDraft.dateMl : bannerDraft.dateEn,
+                    language === 'ml' ? bannerDraft.venueMl : bannerDraft.venueEn,
+                  ]
+                    .filter((x) => x?.trim())
+                    .join(' · ')}
+                </p>
+              </div>
+            </div>
+
+            <div className="grid gap-5 sm:grid-cols-2">
+              <div className="sm:col-span-2">
+                <label
+                  htmlFor="admin-banner-url"
+                  className="block text-xs font-semibold text-slate-700"
+                >
+                  Banner Image URL (paste any public HTTPS link or local image path)
+                </label>
+                <div className="mt-1.5 flex flex-col gap-2 sm:flex-row">
+                  <input
+                    id="admin-banner-url"
+                    type="text"
+                    inputMode="url"
+                    placeholder="https://example.com/medical-camp-banner.jpg"
+                    value={bannerDraft.imageUrl}
+                    onChange={(e) => setBannerDraft({ ...bannerDraft, imageUrl: e.target.value })}
+                    className="min-h-[44px] w-full rounded-xl border border-slate-300 px-3.5 font-mono text-xs focus:border-teal-700 focus:outline-none focus:ring-2 focus:ring-teal-700/20"
+                  />
+                  {bannerDraft.imageUrl && (
+                    <button
+                      type="button"
+                      onClick={() => setBannerDraft({ ...bannerDraft, imageUrl: '' })}
+                      className="min-h-[44px] shrink-0 rounded-xl border border-slate-300 px-4 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                    >
+                      Clear
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-700">Title (English)</label>
+                <input
+                  type="text"
+                  required
+                  value={bannerDraft.titleEn}
+                  onChange={(e) => setBannerDraft({ ...bannerDraft, titleEn: e.target.value })}
+                  className="mt-1.5 min-h-[44px] w-full rounded-xl border border-slate-300 px-3.5 text-sm"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700">Title (Malayalam)</label>
+                <input
+                  type="text"
+                  required
+                  value={bannerDraft.titleMl}
+                  onChange={(e) => setBannerDraft({ ...bannerDraft, titleMl: e.target.value })}
+                  className="mt-1.5 min-h-[44px] w-full rounded-xl border border-slate-300 px-3.5 text-sm"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700">Subtitle (English)</label>
+                <textarea
+                  rows={2}
+                  value={bannerDraft.subtitleEn}
+                  onChange={(e) => setBannerDraft({ ...bannerDraft, subtitleEn: e.target.value })}
+                  className="mt-1.5 w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700">Subtitle (Malayalam)</label>
+                <textarea
+                  rows={2}
+                  value={bannerDraft.subtitleMl}
+                  onChange={(e) => setBannerDraft({ ...bannerDraft, subtitleMl: e.target.value })}
+                  className="mt-1.5 w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700">Date (English)</label>
+                <input
+                  type="text"
+                  value={bannerDraft.dateEn}
+                  onChange={(e) => setBannerDraft({ ...bannerDraft, dateEn: e.target.value })}
+                  className="mt-1.5 min-h-[44px] w-full rounded-xl border border-slate-300 px-3.5 text-sm"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700">Date (Malayalam)</label>
+                <input
+                  type="text"
+                  value={bannerDraft.dateMl}
+                  onChange={(e) => setBannerDraft({ ...bannerDraft, dateMl: e.target.value })}
+                  className="mt-1.5 min-h-[44px] w-full rounded-xl border border-slate-300 px-3.5 text-sm"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700">Venue (English)</label>
+                <input
+                  type="text"
+                  value={bannerDraft.venueEn}
+                  onChange={(e) => setBannerDraft({ ...bannerDraft, venueEn: e.target.value })}
+                  className="mt-1.5 min-h-[44px] w-full rounded-xl border border-slate-300 px-3.5 text-sm"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700">Venue (Malayalam)</label>
+                <input
+                  type="text"
+                  value={bannerDraft.venueMl}
+                  onChange={(e) => setBannerDraft({ ...bannerDraft, venueMl: e.target.value })}
+                  className="mt-1.5 min-h-[44px] w-full rounded-xl border border-slate-300 px-3.5 text-sm"
+                />
+              </div>
+            </div>
+
+            <label className="flex cursor-pointer items-center gap-2.5 text-sm font-medium text-slate-800">
+              <input
+                type="checkbox"
+                checked={bannerDraft.visible}
+                onChange={(e) => setBannerDraft({ ...bannerDraft, visible: e.target.checked })}
+                className="h-4 w-4 rounded border-slate-300 text-teal-700"
+              />
+              <span>Show Banner Image on Public Registration Page</span>
+            </label>
+
+            <button
+              type="submit"
+              disabled={savingBanner}
+              className="inline-flex min-h-[46px] items-center gap-2 rounded-xl bg-teal-700 px-6 py-2.5 text-sm font-semibold text-white hover:bg-teal-800 disabled:opacity-60"
+            >
+              {savingBanner && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
+              <span>{copy.admin.saveBanner}</span>
+            </button>
+          </form>
+
+          {/* Card 2: Landing Page Hero Image */}
+          <form
+            onSubmit={handleSaveHero}
+            className="space-y-6 rounded-2xl border border-slate-200 bg-white p-6 sm:p-8"
+          >
+            <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-200 pb-4">
+              <div>
+                <h2 className="text-lg font-bold text-slate-900">
+                  Landing Page Hero Image
+                </h2>
+                <p className="mt-0.5 text-xs text-slate-600">
+                  Optionally override the main hero image on the Poomukham homepage. Defaults to the official Poomukham hero photograph.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() =>
+                  setHeroDraft({
+                    imageUrl: DEFAULT_HERO_IMAGE,
+                    altText: 'Poomukham Charitable Trust, Kochanoor',
+                    useCustomImage: false,
+                  })
+                }
+                className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+              >
+                <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Reset to Default Image</span>
+              </button>
+            </div>
+
+            {/* Live Hero Image Preview */}
+            <div className="flex flex-col items-center justify-center rounded-xl border border-slate-200 bg-[#FAF8F3] p-6">
+              <div className="relative flex min-h-[140px] w-full max-w-[460px] items-center justify-center overflow-hidden rounded-md border border-[#DED6C7] bg-white shadow-sm">
+                {heroPreviewState === 'loading' && (
+                  <div className="absolute inset-0 z-10 flex items-center justify-center bg-white">
+                    <UiverseLoader size="sm" />
+                  </div>
+                )}
+                {heroPreviewState === 'error' ? (
+                  <div className="flex flex-col items-center gap-2 py-6 text-center text-slate-500">
+                    <ImageIcon className="h-7 w-7" aria-hidden="true" />
+                    <p className="text-xs font-medium">
+                      Could not load hero image URL. The default hero photograph will be shown as fallback.
+                    </p>
+                  </div>
+                ) : (
+                  <img
+                    src={
+                      heroDraft.useCustomImage && heroDraft.imageUrl?.trim()
+                        ? heroDraft.imageUrl.trim()
+                        : DEFAULT_HERO_IMAGE
+                    }
+                    alt={heroDraft.altText || 'Poomukham Charitable Trust hero preview'}
+                    referrerPolicy="no-referrer"
+                    onLoad={() => setHeroPreviewState('loaded')}
+                    onError={() => setHeroPreviewState('error')}
+                    className={`max-h-[240px] w-full object-cover transition-opacity duration-200 ${
+                      heroPreviewState === 'loaded' ? 'opacity-100' : 'opacity-0'
+                    }`}
+                  />
+                )}
+              </div>
+              <p className="mt-3 text-xs text-slate-600">
+                {heroDraft.useCustomImage && heroDraft.imageUrl?.trim()
+                  ? 'Showing custom hero image URL'
+                  : 'Showing default Poomukham hero photograph'}
+              </p>
+            </div>
+
+            <label className="flex cursor-pointer items-center gap-2.5 text-sm font-medium text-slate-800">
+              <input
+                type="checkbox"
+                checked={heroDraft.useCustomImage}
+                onChange={(e) =>
+                  setHeroDraft({ ...heroDraft, useCustomImage: e.target.checked })
+                }
+                className="h-4 w-4 rounded border-slate-300 text-teal-700"
+              />
+              <span>Use custom hero image on Landing Page</span>
+            </label>
+
+            <div className="grid gap-5 sm:grid-cols-2">
+              <div className="sm:col-span-2">
+                <label
+                  htmlFor="admin-hero-url"
+                  className="block text-xs font-semibold text-slate-700"
+                >
+                  Hero Image URL
+                </label>
+                <div className="mt-1.5 flex flex-col gap-2 sm:flex-row">
+                  <input
+                    id="admin-hero-url"
+                    type="text"
+                    inputMode="url"
+                    placeholder="https://example.com/hero-image.jpg"
+                    value={heroDraft.imageUrl}
+                    onChange={(e) =>
+                      setHeroDraft({
+                        ...heroDraft,
+                        imageUrl: e.target.value,
+                        useCustomImage: e.target.value.trim().length > 0 ? true : heroDraft.useCustomImage,
+                      })
+                    }
+                    className="min-h-[44px] w-full rounded-xl border border-slate-300 px-3.5 font-mono text-xs focus:border-teal-700 focus:outline-none focus:ring-2 focus:ring-teal-700/20"
+                  />
+                  {heroDraft.imageUrl && heroDraft.imageUrl !== DEFAULT_HERO_IMAGE && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setHeroDraft({ ...heroDraft, imageUrl: DEFAULT_HERO_IMAGE, useCustomImage: false })
+                      }
+                      className="min-h-[44px] shrink-0 rounded-xl border border-slate-300 px-4 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                    >
+                      Use Default
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              <div className="sm:col-span-2">
+                <label
+                  htmlFor="admin-hero-alt"
+                  className="block text-xs font-semibold text-slate-700"
+                >
+                  Image Description / Alt Text (Optional)
+                </label>
+                <input
+                  id="admin-hero-alt"
+                  type="text"
+                  placeholder="Poomukham Charitable Trust"
+                  value={heroDraft.altText ?? ''}
+                  onChange={(e) => setHeroDraft({ ...heroDraft, altText: e.target.value })}
+                  className="mt-1.5 min-h-[44px] w-full rounded-xl border border-slate-300 px-3.5 text-sm"
+                />
+              </div>
+            </div>
+
+            <button
+              type="submit"
+              disabled={savingHero}
+              className="inline-flex min-h-[46px] items-center gap-2 rounded-xl bg-teal-700 px-6 py-2.5 text-sm font-semibold text-white hover:bg-teal-800 disabled:opacity-60"
+            >
+              {savingHero && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
+              <span>Save Hero Image Settings</span>
+            </button>
+          </form>
+        </div>
       )}
 
       {/* TAB 3: 10 Configurable Doctor Departments */}
       {activeTab === 'departments' && (
         <form onSubmit={handleSaveDepartments} className="mt-6 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white px-5 py-4">
+            <div>
+              <p className="text-sm font-semibold text-slate-900">
+                Doctor Name Visibility on Registration Form
+              </p>
+              <p className="mt-0.5 text-xs text-slate-600">
+                This single setting applies to every department and saves immediately.
+              </p>
+            </div>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                aria-pressed={showDoctorNamesDraft}
+                onClick={handleToggleDoctorVisibility}
+                disabled={savingDoctorVisibility}
+                className={`inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors disabled:cursor-wait disabled:opacity-60 ${
+                  showDoctorNamesDraft
+                    ? 'border-teal-200 bg-teal-50 text-teal-800 hover:bg-teal-100'
+                    : 'border-slate-300 bg-slate-100 text-slate-700 hover:bg-slate-200'
+                }`}
+              >
+                {savingDoctorVisibility ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                ) : showDoctorNamesDraft ? (
+                  <>
+                    <Eye className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>Hide doctor names</span>
+                  </>
+                ) : (
+                  <>
+                    <EyeOff className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>Show doctor names</span>
+                  </>
+                )}
+              </button>
+            </div>
+          </div>
+          {doctorVisibilityError && (
+            <p role="alert" className="rounded-lg border border-rose-300 bg-rose-50 px-4 py-3 text-sm text-rose-900">
+              {doctorVisibilityError}
+            </p>
+          )}
+
           <div className="grid gap-4 sm:grid-cols-2">
             {deptsDraft.map((dept, index) => (
-              <div
-                key={dept.id}
-                className="space-y-3 rounded-2xl border border-slate-200 bg-white p-5"
-              >
-                <div className="flex items-center justify-between">
-                  <span className="font-mono text-xs font-bold text-teal-700 tabular-nums">
-                    Department {String(dept.order).padStart(2, '0')}
-                  </span>
-                  <label className="flex cursor-pointer items-center gap-2 text-xs font-semibold text-slate-700">
+                <div
+                  key={dept.id}
+                  className="space-y-3 rounded-2xl border border-slate-200 bg-white p-5"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="font-mono text-xs font-bold text-teal-700 tabular-nums">
+                      Department {String(dept.order).padStart(2, '0')}
+                    </span>
+                    <label className="flex cursor-pointer items-center gap-1.5 text-xs font-semibold text-slate-700">
+                      <input
+                        type="checkbox"
+                        checked={dept.active}
+                        onChange={(e) => {
+                          const updated = [...deptsDraft];
+                          updated[index] = { ...dept, active: e.target.checked };
+                          setDeptsDraft(updated);
+                        }}
+                        className="h-4 w-4 rounded border-slate-300 text-teal-700"
+                      />
+                      <span>Active</span>
+                    </label>
+                  </div>
+
+                  <div className="grid gap-2.5 sm:grid-cols-2">
                     <input
-                      type="checkbox"
-                      checked={dept.active}
+                      type="text"
+                      value={dept.nameEn}
+                      aria-label={`Department ${dept.order} English Name`}
                       onChange={(e) => {
                         const updated = [...deptsDraft];
-                        updated[index] = { ...dept, active: e.target.checked };
+                        updated[index] = { ...dept, nameEn: e.target.value };
                         setDeptsDraft(updated);
                       }}
-                      className="h-4 w-4 rounded border-slate-300 text-teal-700"
+                      placeholder="Name (EN)"
+                      className="min-h-[40px] rounded-lg border border-slate-300 px-3 text-xs font-semibold"
                     />
-                    <span>Active</span>
-                  </label>
+                    <input
+                      type="text"
+                      value={dept.nameMl}
+                      aria-label={`Department ${dept.order} Malayalam Name`}
+                      onChange={(e) => {
+                        const updated = [...deptsDraft];
+                        updated[index] = { ...dept, nameMl: e.target.value };
+                        setDeptsDraft(updated);
+                      }}
+                      placeholder="Name (ML)"
+                      className="min-h-[40px] rounded-lg border border-slate-300 px-3 text-xs font-semibold"
+                    />
+                    <input
+                      type="text"
+                      value={dept.doctorEn}
+                      aria-label={`Department ${dept.order} Doctor EN`}
+                      onChange={(e) => {
+                        const updated = [...deptsDraft];
+                        updated[index] = { ...dept, doctorEn: e.target.value };
+                        setDeptsDraft(updated);
+                      }}
+                      placeholder="Doctor (EN)"
+                      className="min-h-[40px] rounded-lg border border-slate-300 bg-white px-3 text-xs"
+                    />
+                    <input
+                      type="text"
+                      value={dept.doctorMl}
+                      aria-label={`Department ${dept.order} Doctor ML`}
+                      onChange={(e) => {
+                        const updated = [...deptsDraft];
+                        updated[index] = { ...dept, doctorMl: e.target.value };
+                        setDeptsDraft(updated);
+                      }}
+                      placeholder="Doctor (ML)"
+                      className="min-h-[40px] rounded-lg border border-slate-300 bg-white px-3 text-xs"
+                    />
+                  </div>
                 </div>
-
-                <div className="grid gap-2.5 sm:grid-cols-2">
-                  <input
-                    type="text"
-                    value={dept.nameEn}
-                    aria-label={`Department ${dept.order} English Name`}
-                    onChange={(e) => {
-                      const updated = [...deptsDraft];
-                      updated[index] = { ...dept, nameEn: e.target.value };
-                      setDeptsDraft(updated);
-                    }}
-                    placeholder="Name (EN)"
-                    className="min-h-[40px] rounded-lg border border-slate-300 px-3 text-xs font-semibold"
-                  />
-                  <input
-                    type="text"
-                    value={dept.nameMl}
-                    aria-label={`Department ${dept.order} Malayalam Name`}
-                    onChange={(e) => {
-                      const updated = [...deptsDraft];
-                      updated[index] = { ...dept, nameMl: e.target.value };
-                      setDeptsDraft(updated);
-                    }}
-                    placeholder="Name (ML)"
-                    className="min-h-[40px] rounded-lg border border-slate-300 px-3 text-xs font-semibold"
-                  />
-                  <input
-                    type="text"
-                    value={dept.doctorEn}
-                    aria-label={`Department ${dept.order} Doctor EN`}
-                    onChange={(e) => {
-                      const updated = [...deptsDraft];
-                      updated[index] = { ...dept, doctorEn: e.target.value };
-                      setDeptsDraft(updated);
-                    }}
-                    placeholder="Doctor (EN)"
-                    className="min-h-[40px] rounded-lg border border-slate-300 px-3 text-xs"
-                  />
-                  <input
-                    type="text"
-                    value={dept.doctorMl}
-                    aria-label={`Department ${dept.order} Doctor ML`}
-                    onChange={(e) => {
-                      const updated = [...deptsDraft];
-                      updated[index] = { ...dept, doctorMl: e.target.value };
-                      setDeptsDraft(updated);
-                    }}
-                    placeholder="Doctor (ML)"
-                    className="min-h-[40px] rounded-lg border border-slate-300 px-3 text-xs"
-                  />
-                </div>
-              </div>
             ))}
           </div>
 
@@ -840,6 +1243,100 @@ export function AdminPortal({ language, settings }: AdminPortalProps) {
             <span>{copy.admin.saveDepartments}</span>
           </button>
         </form>
+      )}
+      {activeTab === 'confirmationMessage' && (
+        <form
+          onSubmit={handleSaveConfirmationMessage}
+          className="mt-6 space-y-5 rounded-2xl border border-slate-200 bg-white p-5 sm:p-8"
+        >
+          <div className="border-b border-slate-200 pb-4">
+            <h2 className="text-lg font-bold text-slate-900">
+              {copy.admin.tabs.confirmationMessage}
+            </h2>
+            <p className="mt-1 max-w-2xl text-sm leading-relaxed text-slate-600">
+              Edit the shared bilingual instructions here. They are used for every
+              registration confirmation and verification page. Save this template
+              separately; sending confirmations remains in the Registrations tab.
+            </p>
+          </div>
+          {confirmationMessageError && (
+            <p
+              role="alert"
+              className="rounded-lg border border-rose-300 bg-rose-50 px-4 py-3 text-sm text-rose-900"
+            >
+              {confirmationMessageError}
+            </p>
+          )}
+          <div className="grid gap-5 sm:grid-cols-2">
+            <div>
+              <label
+                htmlFor="shared-confirmation-instructions-en"
+                className="block text-sm font-semibold text-slate-800"
+              >
+                English instructions
+              </label>
+              <textarea
+                id="shared-confirmation-instructions-en"
+                rows={5}
+                maxLength={1000}
+                required
+                value={confirmationMessageDraft.instructionsEn}
+                onChange={(event) =>
+                  setConfirmationMessageDraft((current) => ({
+                    ...current,
+                    instructionsEn: event.target.value,
+                  }))
+                }
+                className="mt-1.5 w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-teal-700 focus:outline-none focus:ring-2 focus:ring-teal-700/20"
+              />
+            </div>
+            <div>
+              <label
+                htmlFor="shared-confirmation-instructions-ml"
+                className="block text-sm font-semibold text-slate-800"
+              >
+                മലയാളം നിർദ്ദേശങ്ങൾ
+              </label>
+              <textarea
+                id="shared-confirmation-instructions-ml"
+                rows={5}
+                maxLength={1000}
+                required
+                lang="ml"
+                value={confirmationMessageDraft.instructionsMl}
+                onChange={(event) =>
+                  setConfirmationMessageDraft((current) => ({
+                    ...current,
+                    instructionsMl: event.target.value,
+                  }))
+                }
+                className="mt-1.5 w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-teal-700 focus:outline-none focus:ring-2 focus:ring-teal-700/20"
+              />
+            </div>
+          </div>
+          <button
+            type="submit"
+            disabled={savingConfirmationMessage}
+            className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-teal-700 px-5 py-2.5 text-sm font-semibold text-white hover:bg-teal-800 disabled:opacity-60"
+          >
+            {savingConfirmationMessage && (
+              <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+            )}
+            <span>{copy.admin.saveConfirmationMessage}</span>
+          </button>
+        </form>
+      )}
+      {confirmationRecord && (
+        <RegistrationConfirmationModal
+          record={confirmationRecord}
+          banner={settings.banner}
+          instructions={{
+            en: confirmationMessageDraft.instructionsEn,
+            ml: confirmationMessageDraft.instructionsMl,
+          }}
+          language={language}
+          onClose={() => setConfirmationRecord(null)}
+        />
       )}
     </section>
   );

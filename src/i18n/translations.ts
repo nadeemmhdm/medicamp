@@ -4,9 +4,9 @@ export const MAX_DEPARTMENT_SELECTIONS = 2;
 export const REQUIRED_DEPARTMENT_COUNT = 10;
 
 export const SUCCESS_MESSAGE_ML =
-  'താങ്കളുടെ രജിസ്ട്രേഷൻ പൂർത്തിയായിട്ടുണ്ട്. കൂടുതൽ വിവരങ്ങൾക്കായി ഞങ്ങളുടെ ടീം നിങ്ങളെ ഉടൻ തന്നെ കോൺടാക്ട് ചെയ്യുന്നതാണ്.';
+  'നിങ്ങളുടെ രജിസ്ട്രേഷൻ വിജയകരമായി പൂർത്തിയായി. ഞങ്ങളുടെ ടീം നിങ്ങളെ ബന്ധപ്പെടുന്നതാണ്.';
 export const SUCCESS_MESSAGE_EN =
-  'Your registration is complete. Our team will contact you shortly with further details.';
+  'Your registration has been successfully completed. Our team will contact you.';
 
 export interface CopyDictionary {
   brand: string;
@@ -67,6 +67,8 @@ export interface CopyDictionary {
     emailLabel: string;
     emailOptional: string;
     emailPlaceholder: string;
+    houseNameLabel: string;
+    houseNamePlaceholder: string;
     placeLabel: string;
     placePlaceholder: string;
     emergencyLabel: string;
@@ -80,18 +82,18 @@ export interface CopyDictionary {
     medicalNotesPlaceholder: string;
     departmentsLabel: string;
     departmentsHint: string;
+    noActiveDepartments: string;
     selectedCounter: string;
     maxReachedNotice: string;
     bloodDonationQuestion: string;
     bloodDonationHint: string;
     bloodGroupLabel: string;
     bloodGroupUnknown: string;
-    privacyConsentText: string;
     submitButton: string;
     submittingButton: string;
     validationSummaryTitle: string;
     firebaseMissingNotice: string;
-    duplicateError: string;
+    databaseWriteRejectedError: string;
     genericError: string;
   };
   validation: {
@@ -101,15 +103,16 @@ export interface CopyDictionary {
     ageRange: string;
     genderRequired: string;
     mobileInvalid: string;
+    emergencyContactInvalid: string;
     emailInvalid: string;
     placeRequired: string;
+    houseNameRequired: string;
     conditionsRequired: string;
     conditionsDetailRequired: string;
     departmentsMin: string;
     departmentsMax: string;
     bloodDonationRequired: string;
     bloodGroupRequired: string;
-    privacyRequired: string;
   };
   success: {
     heading: string;
@@ -120,9 +123,9 @@ export interface CopyDictionary {
     mobileLabel: string;
     departmentsLabel: string;
     bloodDonorLabel: string;
+    bloodGroupLabel: string;
     qrCaption: string;
-    copyId: string;
-    copiedId: string;
+    qrGenerationError: string;
     downloadQr: string;
     shareQr: string;
     shareFallbackNotice: string;
@@ -143,6 +146,7 @@ export interface CopyDictionary {
       registrations: string;
       banner: string;
       departments: string;
+      confirmationMessage: string;
     };
     metrics: {
       totalRegistrations: string;
@@ -160,6 +164,7 @@ export interface CopyDictionary {
     checkedInBadge: string;
     saveBanner: string;
     saveDepartments: string;
+    saveConfirmationMessage: string;
     savedNotice: string;
   };
   footer: {
@@ -170,12 +175,12 @@ export interface CopyDictionary {
 
 export const TRANSLATIONS: Record<Language, CopyDictionary> = {
   en: {
-    brand: 'MEDICAMP',
+    brand: 'Poomukham',
     nav: {
       overview: 'Overview',
       departments: 'Departments',
       register: 'Register',
-      adminPortal: 'Volunteer Portal',
+      adminPortal: 'Medical Camp Admin Portal',
       backToRegistration: 'Back to Camp Form',
     },
     languageSwitch: {
@@ -183,7 +188,7 @@ export const TRANSLATIONS: Record<Language, CopyDictionary> = {
       toggleTo: 'മലയാളം',
     },
     hero: {
-      kicker: 'Public Health Initiative · Free Registration',
+      kicker: 'Organized in association with IMA - Kunnamkulam Palliative Care,',
       primaryCta: 'Register for Camp',
       secondaryCta: 'View 10 Departments',
       highlightsTitle: 'Camp Services at a Glance',
@@ -195,7 +200,7 @@ export const TRANSLATIONS: Record<Language, CopyDictionary> = {
       ],
     },
     overviewSection: {
-      kicker: 'How MEDICAMP Works',
+      kicker: 'How Registration Works',
       heading: 'Structured check-in from registration to specialist consultation',
       body: 'Complete the two-part registration form before arriving at the venue. Your instant digital pass carries a unique QR code so volunteers can route you smoothly to your chosen clinics without long queue delays.',
       steps: [
@@ -227,10 +232,10 @@ export const TRANSLATIONS: Record<Language, CopyDictionary> = {
     form: {
       kicker: 'Camp Registration Form',
       heading: 'Patient & Participant Registration',
-      subtitle: 'All public registrations are free and require no account login. Complete both sections below.',
-      step1Title: 'Section 1 — Personal Details',
+      subtitle: 'Please fill in the details below accurately to complete your registration.',
+      step1Title: 'Personal Details',
       step1Desc: 'Basic participant identification and contact details.',
-      step2Title: 'Section 2 — Medical Details',
+      step2Title: 'Medical Details',
       step2Desc: 'Existing health conditions, up to 2 doctor departments, and blood donation.',
       fullNameLabel: 'Full Name',
       fullNamePlaceholder: 'Enter full name',
@@ -249,10 +254,12 @@ export const TRANSLATIONS: Record<Language, CopyDictionary> = {
       emailLabel: 'Email Address',
       emailOptional: 'Optional',
       emailPlaceholder: 'name@example.com',
-      placeLabel: 'Place / Ward / Panchayath',
-      placePlaceholder: 'e.g. Ollur, Ward 12',
-      emergencyLabel: 'Emergency Contact (Name & Phone)',
-      emergencyPlaceholder: 'Optional family contact',
+      houseNameLabel: 'House Name',
+      houseNamePlaceholder: 'Enter house name',
+      placeLabel: 'Place',
+      placePlaceholder: 'e.g. Kochanoor',
+      emergencyLabel: 'Another contact number.',
+      emergencyPlaceholder: '10-digit mobile number (optional)',
       conditionsQuestion: 'Do you have any existing medical conditions or allergies?',
       yes: 'Yes',
       no: 'No',
@@ -262,21 +269,20 @@ export const TRANSLATIONS: Record<Language, CopyDictionary> = {
       medicalNotesPlaceholder: 'List current tablets, allergies, or symptoms doctors should know...',
       departmentsLabel: 'Select Doctor Departments',
       departmentsHint: 'Choose 1 or up to 2 specialist departments.',
+      noActiveDepartments: 'Department selection is temporarily unavailable. Please contact the camp team.',
       selectedCounter: 'Selected',
       maxReachedNotice: 'Maximum of 2 departments selected. Deselect one to change.',
       bloodDonationQuestion: 'Would you like to volunteer for Blood Donation?',
       bloodDonationHint: 'Optional community donor registry for future urgent blood requests.',
       bloodGroupLabel: 'Select Blood Group',
       bloodGroupUnknown: 'Not sure / Unknown',
-      privacyConsentText:
-        'I confirm that the above details are accurate and consent to MEDICAMP volunteers and doctors using this information strictly for medical camp triage and follow-up contact.',
-      submitButton: 'Submit Registration & Generate QR Pass',
+      submitButton: 'Submit',
       submittingButton: 'Securing Registration...',
       validationSummaryTitle: 'Please review the highlighted fields before submitting.',
       firebaseMissingNotice:
         'Backend configuration needed: Firebase Realtime Database environment variables are not set in .env yet. Configure VITE_FIREBASE_* keys to enable live registration submission.',
-      duplicateError:
-        'A registration with this mobile number and name has already been recorded for this camp edition.',
+      databaseWriteRejectedError:
+        'The database rejected this registration. A registration lock may exist even if no record is visible. Please contact camp support to check the database lock and security rules.',
       genericError: 'Unable to submit registration right now. Please verify your connection and try again.',
     },
     validation: {
@@ -286,15 +292,16 @@ export const TRANSLATIONS: Record<Language, CopyDictionary> = {
       ageRange: 'Age must be between 1 and 120 years.',
       genderRequired: 'Please select a gender option.',
       mobileInvalid: 'Enter a valid 10-digit Indian mobile number starting with 6–9.',
+      emergencyContactInvalid: 'Enter a valid 10-digit Indian mobile number or leave blank.',
       emailInvalid: 'Enter a valid email address or leave this field blank.',
-      placeRequired: 'Please enter your place, ward, or locality.',
+      placeRequired: 'Please enter your place.',
+      houseNameRequired: 'Please enter your house name.',
       conditionsRequired: 'Please indicate whether you have existing medical conditions.',
       conditionsDetailRequired: 'Please select at least one condition or add brief medical notes.',
       departmentsMin: 'Please select at least 1 doctor department.',
       departmentsMax: 'You can select at most 2 doctor departments.',
       bloodDonationRequired: 'Please choose an option for blood donation willingness.',
       bloodGroupRequired: 'Please select your blood group (or choose Not sure).',
-      privacyRequired: 'Please accept the privacy consent to complete registration.',
     },
     success: {
       heading: 'Registration Confirmed',
@@ -305,19 +312,19 @@ export const TRANSLATIONS: Record<Language, CopyDictionary> = {
       mobileLabel: 'Mobile',
       departmentsLabel: 'Selected Clinics',
       bloodDonorLabel: 'Blood Donor Registry',
-      qrCaption: 'Present this QR code at the MEDICAMP reception counter.',
-      copyId: 'Copy Registration ID',
-      copiedId: 'ID Copied',
+      bloodGroupLabel: 'Blood Group',
+      qrCaption: 'Present this QR code at the camp reception counter.',
+      qrGenerationError: 'Could not generate the registration pass image. Please try again.',
       downloadQr: 'Download QR (PNG)',
       shareQr: 'Share QR Pass',
       shareFallbackNotice: 'Sharing directly is unavailable on this browser; QR pass downloaded instead.',
       registerAnother: 'Register Another Person',
     },
     admin: {
-      title: 'MEDICAMP Volunteer & Admin Portal',
+      title: 'Medical Camp Admin Portal',
       subtitle: 'Authorized team workspace for check-in verification, banner updates, and department management.',
       signInHeading: 'Authorized Staff Sign In',
-      signInDesc: 'Public camp visitors never need to log in. Sign in with your verified volunteer/admin Firebase account.',
+      signInDesc: 'Public camp visitors never need to log in. Sign in with your verified admin Firebase account.',
       emailLabel: 'Staff Email',
       passwordLabel: 'Password',
       signInButton: 'Sign In to Portal',
@@ -326,8 +333,9 @@ export const TRANSLATIONS: Record<Language, CopyDictionary> = {
       unauthorizedNotice: 'Your account is authenticated, but this UID is not authorized under /admins in Realtime Database.',
       tabs: {
         registrations: 'Registrations & Check-In',
-        banner: 'Banner Settings',
+        banner: 'Banner & Hero Images',
         departments: '10 Departments',
+        confirmationMessage: 'Confirmation Message',
       },
       metrics: {
         totalRegistrations: 'Total Registered',
@@ -339,26 +347,27 @@ export const TRANSLATIONS: Record<Language, CopyDictionary> = {
       filterAllDepartments: 'All Departments',
       exportCsv: 'Export CSV',
       verifyQrLabel: 'Quick QR / Token Verification',
-      verifyQrPlaceholder: 'Paste QR token or Registration ID (e.g. MC-2026-...)',
+      verifyQrPlaceholder: 'Paste QR token or Registration ID (e.g. PKM-4821)',
       verifyQrButton: 'Verify & Check In',
       checkInButton: 'Check In',
       checkedInBadge: 'Checked In',
       saveBanner: 'Save Banner Configuration',
       saveDepartments: 'Save All 10 Departments',
+      saveConfirmationMessage: 'Save Shared Instructions',
       savedNotice: 'Changes saved to Firebase Realtime Database.',
     },
     footer: {
-      note: 'MEDICAMP Community Health Initiative · Bilingual Registration Portal',
+      note: 'Community Health Initiative · Bilingual Registration Portal',
       privacyLine: 'Patient registration records are protected and accessible only to authorized camp coordinators.',
     },
   },
   ml: {
-    brand: 'MEDICAMP',
+    brand: 'പൂമുഖം',
     nav: {
       overview: 'വിവരങ്ങൾ',
       departments: 'വിഭാഗങ്ങൾ',
       register: 'രജിസ്ട്രേഷൻ',
-      adminPortal: 'വോളണ്ടിയർ പോർട്ടൽ',
+      adminPortal: 'മെഡിക്കൽ ക്യാമ്പ് അഡ്മിൻ പോർട്ടൽ',
       backToRegistration: 'രജിസ്ട്രേഷൻ പേജിലേക്ക്',
     },
     languageSwitch: {
@@ -366,7 +375,7 @@ export const TRANSLATIONS: Record<Language, CopyDictionary> = {
       toggleTo: 'English',
     },
     hero: {
-      kicker: 'സാമൂഹ്യ ആരോഗ്യ സംരംഭം · സൗജന്യ രജിസ്ട്രേഷൻ',
+      kicker: 'ഐ എം എ - കുന്നംകുളം പാലിയേറ്റീവ് എന്നിവരുടെ സഹകരണത്തോടെ സംഘടിപ്പിക്കുന്ന,',
       primaryCta: 'ഇപ്പോൾ രജിസ്റ്റർ ചെയ്യുക',
       secondaryCta: '10 വിഭാഗങ്ങൾ കാണുക',
       highlightsTitle: 'ക്യാമ്പ് സേവനങ്ങൾ ഒറ്റനോട്ടത്തിൽ',
@@ -410,10 +419,10 @@ export const TRANSLATIONS: Record<Language, CopyDictionary> = {
     form: {
       kicker: 'ക്യാമ്പ് രജിസ്ട്രേഷൻ ഫോം',
       heading: 'പങ്കെടുക്കുന്നവരുടെ രജിസ്ട്രേഷൻ',
-      subtitle: 'പൊതുജനങ്ങൾക്ക് രജിസ്റ്റർ ചെയ്യാൻ ലോഗിൻ ആവശ്യമില്ല. താഴെയുള്ള രണ്ട് ഭാഗങ്ങളും പൂരിപ്പിക്കുക.',
-      step1Title: 'വിഭാഗം 1 — വ്യക്തിഗത വിവരങ്ങൾ (Personal)',
+      subtitle: 'താഴെയുള്ള വിവരങ്ങൾ കൃത്യമായി പൂരിപ്പിച്ച് രജിസ്ട്രേഷൻ പൂർത്തിയാക്കുക.',
+      step1Title: ' വ്യക്തിഗത വിവരങ്ങൾ (Personal)',
       step1Desc: 'പങ്കെടുക്കുന്നയാളുടെ പേര്, പ്രായം, ഫോൺ, സ്ഥലം എന്നിവ നൽകുക.',
-      step2Title: 'വിഭാഗം 2 — ആരോഗ്യ വിവരങ്ങൾ (Medical)',
+      step2Title: ' ആരോഗ്യ വിവരങ്ങൾ (Medical)',
       step2Desc: 'ആരോഗ്യസ്ഥിതി, പരമാവധി 2 ഡോക്ടർ വിഭാഗങ്ങൾ, രക്തദാന സന്നദ്ധത എന്നിവ നൽകുക.',
       fullNameLabel: 'മുഴുവൻ പേര്',
       fullNamePlaceholder: 'നിങ്ങളുടെ പേര് നൽകുക',
@@ -432,10 +441,12 @@ export const TRANSLATIONS: Record<Language, CopyDictionary> = {
       emailLabel: 'ഇമെയിൽ വിലാസം',
       emailOptional: 'നിർബന്ധമില്ല',
       emailPlaceholder: 'name@example.com',
-      placeLabel: 'സ്ഥലം / വാർഡ് / പഞ്ചായത്ത്',
-      placePlaceholder: 'ഉദാ: ഒല്ലൂർ, വാർഡ് 12',
-      emergencyLabel: 'അടിയന്തര ബന്ധപ്പെടാനുള്ള നമ്പർ (നിർബന്ധമില്ല)',
-      emergencyPlaceholder: 'കുടുംബാംഗത്തിന്റെ പേരും ഫോൺ നമ്പറും',
+      houseNameLabel: 'വീട്ടുപേര്',
+      houseNamePlaceholder: 'വീട്ടുപേര് നൽകുക',
+      placeLabel: 'സ്ഥലം',
+      placePlaceholder: 'ഉദാ: കൊച്ചനൂർ',
+      emergencyLabel: 'കോൺടാക്ട് ചെയ്യാൻ മറ്റൊരു നമ്പർ.',
+      emergencyPlaceholder: '10 അക്ക മൊബൈൽ നമ്പർ (നിർബന്ധമില്ല)',
       conditionsQuestion: 'നിലവിൽ എന്തെങ്കിലും അസുഖങ്ങളോ അലർജികളോ ഉണ്ടോ?',
       yes: 'ഉണ്ട്',
       no: 'ഇല്ല',
@@ -445,21 +456,20 @@ export const TRANSLATIONS: Record<Language, CopyDictionary> = {
       medicalNotesPlaceholder: 'കഴിക്കുന്ന മരുന്നുകൾ, അലർജി, മറ്റ് ലക്ഷണങ്ങൾ എന്നിവ ഇവിടെ എഴുതാം...',
       departmentsLabel: 'ഡോക്ടർ വിഭാഗങ്ങൾ തിരഞ്ഞെടുക്കുക',
       departmentsHint: 'കുറഞ്ഞത് 1 അല്ലെങ്കിൽ പരമാവധി 2 വിഭാഗങ്ങൾ തിരഞ്ഞെടുക്കുക.',
+      noActiveDepartments: 'വിഭാഗങ്ങൾ ഇപ്പോൾ ലഭ്യമല്ല. ദയവായി ക്യാമ്പ് ടീമുമായി ബന്ധപ്പെടുക.',
       selectedCounter: 'തിരഞ്ഞെടുത്തത്',
       maxReachedNotice: 'പരമാവധി 2 വിഭാഗങ്ങൾ തിരഞ്ഞെടുത്തു. മാറ്റാൻ ഒന്ന് ഒഴിവാക്കുക.',
       bloodDonationQuestion: 'സന്നദ്ധ രക്തദാനത്തിന് താല്പര്യമുണ്ടോ?',
       bloodDonationHint: 'അത്യാവശ്യ ഘട്ടങ്ങളിൽ രക്തദാനത്തിനായി ബന്ധപ്പെടാനുള്ള സന്നദ്ധ പട്ടിക.',
       bloodGroupLabel: 'രക്തഗ്രൂപ്പ് തിരഞ്ഞെടുക്കുക',
       bloodGroupUnknown: 'അറിയില്ല / ഉറപ്പില്ല',
-      privacyConsentText:
-        'മുകളിൽ നൽകിയ വിവരങ്ങൾ ശരിയാണെന്നും ക്യാമ്പിലെ ചികിത്സാ നിർണ്ണയത്തിനും തുടർ വിവരങ്ങൾ അറിയിക്കുന്നതിനുമായി MEDICAMP ടീമിന് ഉപയോഗിക്കാമെന്നും ഞാൻ സമ്മതിക്കുന്നു.',
-      submitButton: 'രജിസ്റ്റർ ചെയ്ത് QR പാസ് നേടുക',
+      submitButton: 'സമർപ്പിക്കുക',
       submittingButton: 'രജിസ്ട്രേഷൻ പൂർത്തിയാക്കുന്നു...',
       validationSummaryTitle: 'ദയവായി അടയാളപ്പെടുത്തിയ ഭാഗങ്ങൾ ശരിയായി പൂരിപ്പിക്കുക.',
       firebaseMissingNotice:
         'Firebase കോൺഫിഗറേഷൻ ആവശ്യമാണ്: .env ഫയലിൽ VITE_FIREBASE_* വിവരങ്ങൾ ചേർത്താൽ മാത്രമേ ലൈവ് രജിസ്ട്രേഷൻ സേവ് ചെയ്യാൻ സാധിക്കൂ.',
-      duplicateError:
-        'ഈ മൊബൈൽ നമ്പറും പേരും ഉപയോഗിച്ച് ഈ ക്യാമ്പിലേക്ക് ഇതിനകം രജിസ്ട്രേഷൻ പൂർത്തിയാക്കിയിട്ടുണ്ട്.',
+      databaseWriteRejectedError:
+        'ഡാറ്റാബേസ് ഈ രജിസ്ട്രേഷൻ സ്വീകരിച്ചില്ല. രജിസ്ട്രേഷൻ രേഖ കാണാനില്ലെങ്കിലും ഒരു ലോക്ക് നിലവിലുണ്ടാകാം. ഡാറ്റാബേസ് ലോക്കും സുരക്ഷാ നിയമങ്ങളും പരിശോധിക്കാൻ ക്യാമ്പ് സഹായവുമായി ബന്ധപ്പെടുക.',
       genericError: 'രജിസ്ട്രേഷൻ സമർപ്പിക്കാനായില്ല. ഇന്റർനെറ്റ് കണക്ഷൻ പരിശോധിച്ച് വീണ്ടും ശ്രമിക്കുക.',
     },
     validation: {
@@ -469,15 +479,16 @@ export const TRANSLATIONS: Record<Language, CopyDictionary> = {
       ageRange: 'പ്രായം 1 നും 120 നും ഇടയിലായിരിക്കണം.',
       genderRequired: 'ദയവായി ലിംഗഭേദം തിരഞ്ഞെടുക്കുക.',
       mobileInvalid: '6–9 ൽ തുടങ്ങുന്ന ശരിയായ 10 അക്ക മൊബൈൽ നമ്പർ നൽകുക.',
+      emergencyContactInvalid: 'ശരിയായ 10 അക്ക മൊബൈൽ നമ്പർ നൽകുക അല്ലെങ്കിൽ ഒഴിച്ചിടുക.',
       emailInvalid: 'ശരിയായ ഇമെയിൽ വിലാസം നൽകുക അല്ലെങ്കിൽ ഒഴിച്ചിടുക.',
-      placeRequired: 'ദയവായി സ്ഥലം അല്ലെങ്കിൽ വാർഡ് നൽകുക.',
+      placeRequired: 'ദയവായി നിങ്ങളുടെ സ്ഥലം നൽകുക.',
+      houseNameRequired: 'ദയവായി വീട്ടുപേര് നൽകുക.',
       conditionsRequired: 'നിലവിൽ അസുഖങ്ങളുണ്ടോ എന്ന് തിരഞ്ഞെടുക്കുക.',
       conditionsDetailRequired: 'കുറഞ്ഞത് ഒരു ആരോഗ്യവിവരമെങ്കിലും തിരഞ്ഞെടുക്കുകയോ കുറിപ്പ് നൽകുകയോ ചെയ്യുക.',
       departmentsMin: 'കുറഞ്ഞത് 1 ഡോക്ടർ വിഭാഗമെങ്കിലും തിരഞ്ഞെടുക്കുക.',
       departmentsMax: 'പരമാവധി 2 ഡോക്ടർ വിഭാഗങ്ങൾ മാത്രമേ തിരഞ്ഞെടുക്കാൻ സാധിക്കൂ.',
       bloodDonationRequired: 'രക്തദാന താല്പര്യം വ്യക്തമാക്കുക.',
       bloodGroupRequired: 'ദയവായി രക്തഗ്രൂപ്പ് തിരഞ്ഞെടുക്കുക.',
-      privacyRequired: 'രജിസ്ട്രേഷൻ പൂർത്തിയാക്കാൻ സ്വകാര്യതാ സമ്മതം നൽകുക.',
     },
     success: {
       heading: 'രജിസ്ട്രേഷൻ വിജയകരം',
@@ -488,19 +499,19 @@ export const TRANSLATIONS: Record<Language, CopyDictionary> = {
       mobileLabel: 'മൊബൈൽ',
       departmentsLabel: 'തിരഞ്ഞെടുത്ത വിഭാഗങ്ങൾ',
       bloodDonorLabel: 'രക്തദാന സന്നദ്ധത',
+      bloodGroupLabel: 'രക്തഗ്രൂപ്പ്',
       qrCaption: 'ക്യാമ്പ് റിസപ്ഷൻ കൗണ്ടറിൽ ഈ QR കോഡ് കാണിക്കുക.',
-      copyId: 'രജിസ്ട്രേഷൻ ഐഡി പകർത്തുക',
-      copiedId: 'ഐഡി പകർത്തി',
+      qrGenerationError: 'രജിസ്ട്രേഷൻ പാസ് ചിത്രം സൃഷ്ടിക്കാനായില്ല. വീണ്ടും ശ്രമിക്കുക.',
       downloadQr: 'QR ഡൗൺലോഡ് (PNG)',
       shareQr: 'QR പാസ് ഷെയർ ചെയ്യുക',
       shareFallbackNotice: 'ഈ ബ്രൗസറിൽ നേരിട്ട് ഷെയർ ചെയ്യാൻ കഴിയില്ല; QR പാസ് ഡൗൺലോഡ് ചെയ്തു.',
       registerAnother: 'മറ്റൊരാളെ രജിസ്റ്റർ ചെയ്യുക',
     },
     admin: {
-      title: 'MEDICAMP വോളണ്ടിയർ & അഡ്മിൻ പോർട്ടൽ',
+      title: 'മെഡിക്കൽ ക്യാമ്പ് അഡ്മിൻ പോർട്ടൽ',
       subtitle: 'രജിസ്ട്രേഷൻ പരിശോധന, ബാനർ ക്രമീകരണം, 10 വിഭാഗങ്ങളുടെ നിയന്ത്രണം എന്നിവയ്ക്കായുള്ള ഔദ്യോഗിക പോർട്ടൽ.',
       signInHeading: 'അംഗീകൃത സ്റ്റാഫ് ലോഗിൻ',
-      signInDesc: 'പൊതു രജിസ്ട്രേഷന് ലോഗിൻ ആവശ്യമില്ല. അഡ്മിൻ / വോളണ്ടിയർ Firebase അക്കൗണ്ട് ഉപയോഗിച്ച് പ്രവേശിക്കുക.',
+      signInDesc: 'പൊതു രജിസ്ട്രേഷന് ലോഗിൻ ആവശ്യമില്ല. അംഗീകൃത അഡ്മിൻ Firebase അക്കൗണ്ട് ഉപയോഗിച്ച് പ്രവേശിക്കുക.',
       emailLabel: 'ഇമെയിൽ',
       passwordLabel: 'പാസ്‌വേഡ്',
       signInButton: 'പോർട്ടലിൽ പ്രവേശിക്കുക',
@@ -509,8 +520,9 @@ export const TRANSLATIONS: Record<Language, CopyDictionary> = {
       unauthorizedNotice: 'അക്കൗണ്ട് ലോഗിൻ ആയിട്ടുണ്ട്, എന്നാൽ Realtime Database ലെ /admins പട്ടികയിൽ ഈ UID ഉൾപ്പെടുത്തിയിട്ടില്ല.',
       tabs: {
         registrations: 'രജിസ്ട്രേഷനുകളും ചെക്ക്-ഇൻ',
-        banner: 'ബാനർ ക്രമീകരണം',
+        banner: 'ബാനർ & ഹീറോ ചിത്രങ്ങൾ',
         departments: '10 വിഭാഗങ്ങൾ',
+        confirmationMessage: 'സ്ഥിരീകരണ സന്ദേശം',
       },
       metrics: {
         totalRegistrations: 'ആകെ രജിസ്ട്രേഷൻ',
@@ -528,10 +540,11 @@ export const TRANSLATIONS: Record<Language, CopyDictionary> = {
       checkedInBadge: 'ചെക്ക്-ഇൻ ചെയ്തു',
       saveBanner: 'ബാനർ വിവരങ്ങൾ സേവ് ചെയ്യുക',
       saveDepartments: '10 വിഭാഗങ്ങളും സേവ് ചെയ്യുക',
+      saveConfirmationMessage: 'പൊതുവായ നിർദ്ദേശങ്ങൾ സേവ് ചെയ്യുക',
       savedNotice: 'മാറ്റങ്ങൾ Firebase Realtime Database ൽ സേവ് ചെയ്തു.',
     },
     footer: {
-      note: 'MEDICAMP സാമൂഹ്യ ആരോഗ്യ സംരംഭം · ദ്വിഭാഷാ രജിസ്ട്രേഷൻ പോർട്ടൽ',
+      note: 'സാമൂഹ്യ ആരോഗ്യ സംരംഭം · ദ്വിഭാഷാ രജിസ്ട്രേഷൻ പോർട്ടൽ',
       privacyLine: 'രജിസ്ട്രേഷൻ വിവരങ്ങൾ സുരക്ഷിതമാണ്; അംഗീകൃത ക്യാമ്പ് കോർഡിനേറ്റർമാർക്ക് മാത്രമേ ലഭ്യമാകൂ.',
     },
   },

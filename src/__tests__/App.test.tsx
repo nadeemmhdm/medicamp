@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import App from '../App';
+import { RegistrationForm } from '../components/RegistrationForm';
 import { RegistrationSuccessPass } from '../components/RegistrationSuccessPass';
 import { DEFAULT_BANNER_CONFIG, DEFAULT_DEPARTMENTS } from '../data/defaults';
 import { SUCCESS_MESSAGE_EN, SUCCESS_MESSAGE_ML } from '../i18n/translations';
@@ -13,6 +14,32 @@ vi.mock('qrcode', () => ({
 }));
 
 describe('MEDICAMP bilingual UI and registration workflow', () => {
+  it('hides doctor names across all departments when global visibility is disabled', () => {
+    const firstDoctor = DEFAULT_DEPARTMENTS[0].doctorEn;
+    const onRegistrationComplete = vi.fn();
+    const { rerender } = render(
+      <RegistrationForm
+        language="en"
+        departments={DEFAULT_DEPARTMENTS}
+        showDoctorNames
+        onRegistrationComplete={onRegistrationComplete}
+      />
+    );
+
+    expect(screen.getByText(firstDoctor)).toBeInTheDocument();
+
+    rerender(
+      <RegistrationForm
+        language="en"
+        departments={DEFAULT_DEPARTMENTS}
+        showDoctorNames={false}
+        onRegistrationComplete={onRegistrationComplete}
+      />
+    );
+
+    expect(screen.queryByText(firstDoctor)).not.toBeInTheDocument();
+  });
+
   it('switches instantly between Malayalam and English and renders exactly 10 configurable departments with max 2 limit', () => {
     render(<App />);
 
@@ -29,6 +56,9 @@ describe('MEDICAMP bilingual UI and registration workflow', () => {
     expect(
       screen.getByRole('heading', { name: 'Section 2 — Medical Details' })
     ).toBeInTheDocument();
+    expect(screen.queryByTestId('next-step-btn')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Back' })).not.toBeInTheDocument();
+    expect(screen.getByTestId('submit-registration-btn')).toBeInTheDocument();
 
     // Exactly 10 department selection buttons in the form
     const deptButtons = DEFAULT_DEPARTMENTS.map((d) =>
@@ -45,7 +75,7 @@ describe('MEDICAMP bilingual UI and registration workflow', () => {
 
   it('displays the exact required Malayalam and English success message and QR pass actions', async () => {
     const sampleRecord: RegistrationRecord = {
-      registrationId: 'MC-2026-00017',
+      registrationId: 'PH-201226-2001',
       qrToken: 'MCQR-0123456789ABCDEF0123456789ABCDEF',
       fullName: 'Arjun Raj',
       age: 35,
@@ -59,7 +89,6 @@ describe('MEDICAMP bilingual UI and registration workflow', () => {
       selectedDepartmentNamesMl: ['ജനറൽ മെഡിസിൻ', 'ഒഫ്താൽമോളജി (നേത്രരോഗ വിഭാഗം)'],
       bloodDonationWillingness: 'yes',
       bloodGroup: 'B+',
-      privacyConsent: true,
       status: 'registered',
       language: 'ml',
       campEdition: 'MEDICAMP-2026',
@@ -78,10 +107,11 @@ describe('MEDICAMP bilingual UI and registration workflow', () => {
 
     expect(screen.getByText(SUCCESS_MESSAGE_ML)).toBeInTheDocument();
     expect(screen.getByText(SUCCESS_MESSAGE_EN)).toBeInTheDocument();
-    expect(screen.getByTestId('success-registration-id')).toHaveTextContent('MC-2026-00017');
+    expect(screen.getByTestId('success-registration-id')).toHaveTextContent('PH-201226-2001');
 
     await waitFor(() => {
-      expect(screen.getByAltText('QR Code for MC-2026-00017')).toBeInTheDocument();
+      expect(screen.getByAltText('QR Code for PH-201226-2001')).toBeInTheDocument();
     });
+
   });
 });

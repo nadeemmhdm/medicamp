@@ -1,0 +1,164 @@
+import type { BannerConfig, DepartmentConfig, MedicalConditionKey } from '../types/medicamp';
+import defaultBannerImage from '../assets/images/hero_medicamp_banner_optimized.jpg';
+import careConsultationImage from '../assets/images/camp_care_consultation_1797515893970.jpg';
+
+export const DEFAULT_BANNER_IMAGE = defaultBannerImage;
+export const CARE_CONSULTATION_IMAGE = careConsultationImage;
+export const DEFAULT_HERO_IMAGE = '/assets/aistudio/image_0d2949f8.png';
+
+export const DEFAULT_BANNER_CONFIG: BannerConfig = {
+  titleEn: 'Community Multi-Specialty Medical Camp 2026',
+  titleMl: 'സൗജന്യ മൾട്ടി-സ്പെഷ്യാലിറ്റി മെഡിക്കൽ ക്യാമ്പ് 2026',
+  subtitleEn:
+    'Poomukham Charitable Trust, in association with Malankara Medical Mission, presents a Mega Medical Camp.',
+  subtitleMl:
+    'വിദഗ്ധ ഡോക്ടർമാരുടെ സൗജന്യ പരിശോധന, പ്രാഥമിക ലാബ് പരിശോധനകൾ, മരുന്ന് മാർഗ്ഗനിർദ്ദേശം, സന്നദ്ധ രക്തദാന രജിസ്ട്രേഷൻ എന്നിവ ഒറ്റ വേദിയിൽ.',
+  dateEn: 'Sunday, January 10, 2027',
+  dateMl: '2027 ജനുവരി 10, ഞായറാഴ്ച',
+  venueEn: 'Kochanoor Government Higher Secondary School, Kochanoor',
+  venueMl: 'കൊച്ചനൂർ ഗവ. ഹയർ സെക്കൻഡറി സ്കൂൾ, കൊച്ചനൂർ',
+  hoursEn: '9:00 AM - 1:00 PM',
+  hoursMl: 'രാവിലെ 9 മണി മുതൽ ഉച്ചയ്ക്ക് 1 മണി വരെ',
+  ctaEn: 'Complete Registration',
+  ctaMl: 'രജിസ്ട്രേഷൻ ആരംഭിക്കുക',
+  imageUrl: DEFAULT_BANNER_IMAGE,
+  visible: true,
+};
+
+export const DEFAULT_DEPARTMENTS: DepartmentConfig[] = [
+  {
+    id: 'general-medicine',
+    order: 1,
+    nameEn: 'General Medicine',
+    nameMl: 'ജനറൽ മെഡിസിൻ',
+    descriptionEn: 'Fever, infections, blood pressure & primary physician evaluation.',
+    descriptionMl: 'പനി, അണുബാധകൾ, രക്തസമ്മർദ്ദം, പ്രാഥമിക വൈദ്യപരിശോധന.',
+    doctorEn: 'Dr. Arun Menon, MD',
+    doctorMl: 'ഡോ. അരുൺ മേനോൻ, എം.ഡി',
+    roomLabel: 'Desk 01',
+    active: true,
+  },
+  {
+    id: 'cardiology',
+    order: 2,
+    nameEn: 'Cardiology',
+    nameMl: 'കാർഡിയോളജി (ഹൃദ്രോഗ വിഭാഗം)',
+    descriptionEn: 'Chest discomfort review, ECG screening & heart risk counselling.',
+    descriptionMl: 'നെഞ്ചുവേദന പരിശോധന, ഇ.സി.ജി സ്ക്രീനിംഗ്, ഹൃദയാരോഗ്യ നിർദ്ദേശങ്ങൾ.',
+    doctorEn: 'Dr. Priya Nair, DM',
+    doctorMl: 'ഡോ. പ്രിയ നായർ, ഡി.എം',
+    roomLabel: 'Desk 02',
+    active: true,
+  },
+  {
+    id: 'pediatrics',
+    order: 3,
+    nameEn: 'Pediatrics',
+    nameMl: 'പീഡിയാട്രിക്സ് (ശിശുരോഗ വിഭാഗം)',
+    descriptionEn: 'Child growth checkup, nutrition advice & immunization review.',
+    descriptionMl: 'കുട്ടികളുടെ വളർച്ചാ പരിശോധന, പോഷകാഹാരവും പ്രതിരോധ കുത്തിവെപ്പും.',
+    doctorEn: 'Dr. Vivek Krishnan, MD',
+    doctorMl: 'ഡോ. വിവേക് കൃഷ്ണൻ, എം.ഡി',
+    roomLabel: 'Desk 03',
+    active: true,
+  },
+  {
+    id: 'orthopedics',
+    order: 4,
+    nameEn: 'Orthopedics',
+    nameMl: 'ഓർത്തോപീഡിക്സ് (അസ്ഥിരോഗ വിഭാഗം)',
+    descriptionEn: 'Joint pain, back stiffness, arthritis & mobility care.',
+    descriptionMl: 'സന്ധി വേദന, നടുവേദന, വാതസംബന്ധമായ പ്രശ്നങ്ങൾക്ക് ചികിത്സ.',
+    doctorEn: 'Dr. Rajeshwari Varma, MS',
+    doctorMl: 'ഡോ. രാജേശ്വരി വർമ്മ, എം.എസ്',
+    roomLabel: 'Desk 04',
+    active: true,
+  },
+  {
+    id: 'gynecology',
+    order: 5,
+    nameEn: 'Gynecology & Obstetrics',
+    nameMl: 'ഗൈനക്കോളജി (സ്ത്രീരോഗ വിഭാഗം)',
+    descriptionEn: 'Women’s wellness, maternal screening & anemia evaluation.',
+    descriptionMl: 'സ്ത്രീകളുടെ ആരോഗ്യ പരിശോധന, ഗർഭകാല കരുതൽ, വിളർച്ച പരിശോധന.',
+    doctorEn: 'Dr. Fathima Beevi, DGO',
+    doctorMl: 'ഡോ. ഫാത്തിമ ബീവി, ഡി.ജി.ഒ',
+    roomLabel: 'Desk 05',
+    active: true,
+  },
+  {
+    id: 'ophthalmology',
+    order: 6,
+    nameEn: 'Ophthalmology (Eye Care)',
+    nameMl: 'ഒഫ്താൽമോളജി (നേത്രരോഗ വിഭാഗം)',
+    descriptionEn: 'Vision acuity testing, cataract screening & diabetic eye check.',
+    descriptionMl: 'കാഴ്ച പരിശോധന, തിമിര നിർണ്ണയം, പ്രമേഹ സംബന്ധമായ നേത്രപരിശോധന.',
+    doctorEn: 'Dr. Thomas Kurian, MS',
+    doctorMl: 'ഡോ. തോമസ് കുര്യൻ, എം.എസ്',
+    roomLabel: 'Desk 06',
+    active: true,
+  },
+  {
+    id: 'dermatology',
+    order: 7,
+    nameEn: 'Dermatology',
+    nameMl: 'ഡെർമറ്റോളജി (ചർമ്മരോഗ വിഭാഗം)',
+    descriptionEn: 'Skin allergies, fungal infections, eczema & scalp conditions.',
+    descriptionMl: 'ചർമ്മത്തിലെ അലർജി, ഫംഗസ് ബാധ, എക്സിമ എന്നിവയുടെ പരിശോധന.',
+    doctorEn: 'Dr. Sneha Ramesh, MD',
+    doctorMl: 'ഡോ. സ്നേഹ രമേഷ്, എം.ഡി',
+    roomLabel: 'Desk 07',
+    active: true,
+  },
+  {
+    id: 'ent',
+    order: 8,
+    nameEn: 'ENT (Ear, Nose & Throat)',
+    nameMl: 'ഇ.എൻ.ടി (ചെവി, മൂക്ക്, തൊണ്ട)',
+    descriptionEn: 'Hearing screening, sinus issues, throat infection & vertigo care.',
+    descriptionMl: 'കേൾവി പരിശോധന, സൈനസ്, തൊണ്ടവേദന, തലകറക്കം എന്നിവയ്ക്ക് പരിശോധന.',
+    doctorEn: 'Dr. Nithin Mathew, MS',
+    doctorMl: 'ഡോ. നിതിൻ മാത്യു, എം.എസ്',
+    roomLabel: 'Desk 08',
+    active: true,
+  },
+  {
+    id: 'dental',
+    order: 9,
+    nameEn: 'Dental Care',
+    nameMl: 'ദന്തരോഗ വിഭാഗം',
+    descriptionEn: 'Oral hygiene checkup, toothache evaluation & gum care guidance.',
+    descriptionMl: 'ദന്ത പരിശോധന, പല്ലുവേദന ചികിത്സ, മോണരോഗ സംരക്ഷണം.',
+    doctorEn: 'Dr. Anjali Mohan, MDS',
+    doctorMl: 'ഡോ. അഞ്ജലി മോഹൻ, എം.ഡി.എസ്',
+    roomLabel: 'Desk 09',
+    active: true,
+  },
+  {
+    id: 'diabetology',
+    order: 10,
+    nameEn: 'Diabetology & Lifestyle Clinic',
+    nameMl: 'ഡയബറ്റോളജി & ജീവിതശൈലി ക്ലിനിക്',
+    descriptionEn: 'Blood glucose review, neuropathy check & diet counselling.',
+    descriptionMl: 'രക്തത്തിലെ പഞ്ചസാര പരിശോധന, ഭക്ഷണക്രമവും ജീവിതശൈലി മാർഗ്ഗനിർദ്ദേശവും.',
+    doctorEn: 'Dr. Harishankar Pillai, MD',
+    doctorMl: 'ഡോ. ഹരിശങ്കർ പിള്ള, എം.ഡി',
+    roomLabel: 'Desk 10',
+    active: true,
+  },
+];
+
+export const MEDICAL_CONDITION_OPTIONS: Array<{
+  key: MedicalConditionKey;
+  labelEn: string;
+  labelMl: string;
+}> = [
+  { key: 'diabetes', labelEn: 'Diabetes', labelMl: 'പ്രമേഹം (Diabetes)' },
+  { key: 'hypertension', labelEn: 'High Blood Pressure', labelMl: 'ഉയർന്ന രക്തസമ്മർദ്ദം (BP)' },
+  { key: 'asthma', labelEn: 'Asthma / Breathing Issues', labelMl: 'ആസ്ത്മ / ശ്വാസതടസ്സം' },
+  { key: 'heart_disease', labelEn: 'Heart Condition', labelMl: 'ഹൃദയസംബന്ധമായ അസുഖം' },
+  { key: 'thyroid', labelEn: 'Thyroid Disorder', labelMl: 'തൈറോയ്ഡ് പ്രശ്നം' },
+  { key: 'kidney_care', labelEn: 'Kidney Condition', labelMl: 'വൃക്കരോഗം' },
+  { key: 'allergies', labelEn: 'Drug / Food Allergies', labelMl: 'മരുന്ന് / ഭക്ഷണ അലർജി' },
+  { key: 'on_medication', labelEn: 'Currently Taking Medication', labelMl: 'നിലവിൽ മരുന്നുകൾ കഴിക്കുന്നു' },
+];

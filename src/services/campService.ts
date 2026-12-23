@@ -24,18 +24,28 @@ import {
 } from '../lib/validation';
 import type {
   BannerConfig,
+  CampAnnouncement,
   CampSettings,
+  ConfirmationMessageTemplate,
   DepartmentConfig,
+  HeroConfig,
   Language,
   RegistrationFormInput,
   RegistrationRecord,
 } from '../types/medicamp';
+import { DEFAULT_CONFIRMATION_INSTRUCTIONS } from '../i18n/registrationConfirmation';
 
 export class RegistrationServiceError extends Error {
-  code: 'FIREBASE_NOT_CONFIGURED' | 'DUPLICATE_REGISTRATION' | 'SUBMISSION_FAILED';
+  code:
+    | 'FIREBASE_NOT_CONFIGURED'
+    | 'DATABASE_WRITE_REJECTED'
+    | 'SUBMISSION_FAILED';
 
   constructor(
-    code: 'FIREBASE_NOT_CONFIGURED' | 'DUPLICATE_REGISTRATION' | 'SUBMISSION_FAILED',
+    code:
+      | 'FIREBASE_NOT_CONFIGURED'
+      | 'DATABASE_WRITE_REJECTED'
+      | 'SUBMISSION_FAILED',
     message: string
   ) {
     super(message);
@@ -43,35 +53,12 @@ export class RegistrationServiceError extends Error {
   }
 }
 
-const SESSION_LOCKS_KEY = 'medicamp_submitted_locks_v1';
-
-function getSessionLocks(): Record<string, string> {
-  if (typeof window === 'undefined') return {};
-  try {
-    const raw = window.sessionStorage.getItem(SESSION_LOCKS_KEY);
-    return raw ? (JSON.parse(raw) as Record<string, string>) : {};
-  } catch {
-    return {};
-  }
-}
-
-function recordSessionLock(dedupeKey: string, registrationId: string): void {
-  if (typeof window === 'undefined') return;
-  try {
-    const locks = getSessionLocks();
-    locks[dedupeKey] = registrationId;
-    window.sessionStorage.setItem(SESSION_LOCKS_KEY, JSON.stringify(locks));
-  } catch {
-    // Ignore storage quota errors
-  }
-}
-
 export function normalizeDepartmentsList(raw: unknown): DepartmentConfig[] {
   if (!raw) return DEFAULT_DEPARTMENTS;
 
-  const rawList: Partial<DepartmentConfig>[] = Array.isArray(raw)
+  const rawList: Array<Partial<DepartmentConfig> & { showDoctor?: boolean }> = Array.isArray(raw)
     ? raw
-    : Object.values(raw as Record<string, Partial<DepartmentConfig>>);
+    : Object.values(raw as Record<string, Partial<DepartmentConfig> & { showDoctor?: boolean }>);
 
   if (rawList.length === 0) return DEFAULT_DEPARTMENTS;
 
@@ -82,9 +69,11 @@ export function normalizeDepartmentsList(raw: unknown): DepartmentConfig[] {
     const order = typeof item.order === 'number' ? item.order : index + 1;
     const fallback = byOrder.get(order) ?? DEFAULT_DEPARTMENTS[index % 10];
     if (fallback && order >= 1 && order <= 10) {
+      const normalizedItem = { ...item };
+      delete normalizedItem.showDoctor;
       byOrder.set(order, {
         ...fallback,
-        ...item,
+        ...normalizedItem,
         order,
       });
     }
@@ -95,6 +84,38 @@ export function normalizeDepartmentsList(raw: unknown): DepartmentConfig[] {
     .slice(0, 10);
 }
 
+export function normalizeAnnouncements(raw: unknown): CampAnnouncement[] {
+  if (!raw) return [];
+  const entries: Array<[string, Partial<CampAnnouncement>]> = Array.isArray(raw)
+    ? raw.map((item, idx) => [String(idx), (item ?? {}) as Partial<CampAnnouncement>])
+    : Object.entries(raw as Record<string, Partial<CampAnnouncement>>);
+
+  return entries
+    .filter(([, item]) => item && typeof item.title === 'string' && item.title.trim().length > 0 && item.visible !== false)
+    .map(([key, item], index) => ({
+      id: item.id?.trim() || key,
+      title: item.title!.trim(),
+      titleMl: item.titleMl?.trim(),
+      description: item.description?.trim(),
+      descriptionMl: item.descriptionMl?.trim(),
+      date: item.date?.trim(),
+      dateMl: item.dateMl?.trim(),
+      venue: item.venue?.trim(),
+      venueMl: item.venueMl?.trim(),
+      hours: item.hours?.trim(),
+      hoursMl: item.hoursMl?.trim(),
+      imageUrl: item.imageUrl?.trim(),
+      status: item.status,
+      registrationOpen: item.registrationOpen !== false,
+      additionalInfo: item.additionalInfo?.trim(),
+      additionalInfoMl: item.additionalInfoMl?.trim(),
+      visible: item.visible !== false,
+      order: typeof item.order === 'number' ? item.order : index + 1,
+      updatedAt: item.updatedAt,
+    }))
+    .sort((a, b) => (a.order ?? 999) - (b.order ?? 999));
+}
+
 export function subscribeCampSettings(
   onUpdate: (settings: CampSettings) => void
 ): Unsubscribe {
@@ -103,6 +124,13 @@ export function subscribeCampSettings(
     onUpdate({
       banner: DEFAULT_BANNER_CONFIG,
       departments: DEFAULT_DEPARTMENTS,
+      showDoctorNames: true,
+      hasLiveBanner: false,
+      announcements: [],
+      confirmationMessage: {
+        instructionsEn: DEFAULT_CONFIRMATION_INSTRUCTIONS.en,
+        instructionsMl: DEFAULT_CONFIRMATION_INSTRUCTIONS.ml,
+      },
     });
     return () => {};
   }
@@ -114,7 +142,26 @@ export function subscribeCampSettings(
       const value = snapshot.val() as {
         banner?: Partial<BannerConfig>;
         departments?: unknown;
+        showDoctorNames?: boolean;
+        hero?: Partial<HeroConfig>;
+        announcements?: unknown;
+        confirmationMessage?: Partial<ConfirmationMessageTemplate>;
       } | null;
+
+      const hasLiveBanner = Boolean(
+        value?.banner &&
+          typeof value.banner.titleEn === 'string' &&
+          value.banner.titleEn.trim().length > 0
+      );
+
+      const hero: HeroConfig | undefined = value?.hero
+        ? {
+            imageUrl: typeof value.hero.imageUrl === 'string' ? value.hero.imageUrl : '',
+            altText: typeof value.hero.altText === 'string' ? value.hero.altText : '',
+            useCustomImage: Boolean(value.hero.useCustomImage),
+            updatedAt: value.hero.updatedAt,
+          }
+        : undefined;
 
       onUpdate({
         banner: {
@@ -122,12 +169,34 @@ export function subscribeCampSettings(
           ...(value?.banner ?? {}),
         },
         departments: normalizeDepartmentsList(value?.departments),
+        showDoctorNames: value?.showDoctorNames !== false,
+        hero,
+        hasLiveBanner,
+        announcements: normalizeAnnouncements(value?.announcements),
+        confirmationMessage: {
+          instructionsEn:
+            typeof value?.confirmationMessage?.instructionsEn === 'string'
+              ? value.confirmationMessage.instructionsEn
+              : DEFAULT_CONFIRMATION_INSTRUCTIONS.en,
+          instructionsMl:
+            typeof value?.confirmationMessage?.instructionsMl === 'string'
+              ? value.confirmationMessage.instructionsMl
+              : DEFAULT_CONFIRMATION_INSTRUCTIONS.ml,
+          updatedAt: value?.confirmationMessage?.updatedAt,
+        },
       });
     },
     () => {
       onUpdate({
         banner: DEFAULT_BANNER_CONFIG,
         departments: DEFAULT_DEPARTMENTS,
+        showDoctorNames: true,
+        hasLiveBanner: false,
+        announcements: [],
+        confirmationMessage: {
+          instructionsEn: DEFAULT_CONFIRMATION_INSTRUCTIONS.en,
+          instructionsMl: DEFAULT_CONFIRMATION_INSTRUCTIONS.ml,
+        },
       });
     }
   );
@@ -149,32 +218,31 @@ export async function submitRegistration(
   const normalizedMobile = normalizeMobileNumber(input.mobile);
   const dedupeKey = await computeDedupeKey(normalizedMobile, input.fullName, CAMP_EDITION_CODE);
 
-  const sessionLocks = getSessionLocks();
-  if (sessionLocks[dedupeKey]) {
-    throw new RegistrationServiceError(
-      'DUPLICATE_REGISTRATION',
-      'Duplicate submission blocked for this camp edition.'
-    );
-  }
-
-  const counterRef = ref(services.db, 'counters/registrationSeq');
-  let sequenceValue = Date.now() % 90000 + 10000;
-
+  const counterRef = ref(services.db, 'counters/registrationIdSeq');
+  const createdAt = Date.now();
+  let sequenceValue: number;
   try {
     const txResult = await runTransaction(counterRef, (current) => {
       if (typeof current === 'number' && Number.isFinite(current)) {
+        if (current >= 9999) return;
         return current + 1;
       }
-      return 1;
+      return 2001;
     });
-    if (txResult.committed && typeof txResult.snapshot.val() === 'number') {
-      sequenceValue = txResult.snapshot.val() as number;
+    const nextSequence = txResult.snapshot.val();
+    if (!txResult.committed || typeof nextSequence !== 'number') {
+      throw new Error('Registration sequence update was not committed.');
     }
-  } catch {
-    // Fallback to unique timestamp-derived sequence if transaction fails transiently
+    sequenceValue = nextSequence;
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    throw new RegistrationServiceError(
+      'SUBMISSION_FAILED',
+      `Could not allocate a unique registration ID: ${message}`
+    );
   }
 
-  const registrationId = buildRegistrationId(sequenceValue);
+  const registrationId = buildRegistrationId(sequenceValue, createdAt);
   const qrToken = generateSecureQrToken();
   const regListRef = ref(services.db, 'registrations');
   const newRegRef = push(regListRef);
@@ -185,7 +253,6 @@ export async function submitRegistration(
   }
 
   const selectedDepts = departments.filter((d) => input.selectedDepartments.includes(d.id));
-  const createdAt = Date.now();
 
   const record: RegistrationRecord = {
     registrationId,
@@ -195,6 +262,7 @@ export async function submitRegistration(
     gender: input.gender || 'prefer_not_to_say',
     mobile: normalizedMobile,
     ...(input.email.trim() ? { email: input.email.trim() } : {}),
+    houseName: input.houseName.trim(),
     place: input.place.trim(),
     ...(input.emergencyContact.trim()
       ? { emergencyContact: input.emergencyContact.trim() }
@@ -209,7 +277,6 @@ export async function submitRegistration(
     selectedDepartmentNamesMl: selectedDepts.map((d) => d.nameMl),
     bloodDonationWillingness: input.bloodDonationWillingness || 'no',
     ...(input.bloodGroup ? { bloodGroup: input.bloodGroup } : {}),
-    privacyConsent: true,
     status: 'registered',
     language,
     campEdition: CAMP_EDITION_CODE,
@@ -234,14 +301,12 @@ export async function submitRegistration(
     const message = err instanceof Error ? err.message : String(err);
     if (message.toLowerCase().includes('permission_denied') || message.toLowerCase().includes('permission')) {
       throw new RegistrationServiceError(
-        'DUPLICATE_REGISTRATION',
-        'A registration with these details already exists or was rejected by database security rules.'
+        'DATABASE_WRITE_REJECTED',
+        'Firebase rejected the registration write. Check the registration lock and database security rules.'
       );
     }
     throw new RegistrationServiceError('SUBMISSION_FAILED', message);
   }
-
-  recordSessionLock(dedupeKey, registrationId);
 
   return {
     ...record,
@@ -339,7 +404,20 @@ export async function saveBannerConfig(banner: BannerConfig): Promise<void> {
   });
 }
 
-export async function saveDepartmentsConfig(departments: DepartmentConfig[]): Promise<void> {
+export async function saveHeroConfig(hero: HeroConfig): Promise<void> {
+  const services = getFirebaseServices();
+  if (!services) throw new Error('Firebase is not configured.');
+  await set(ref(services.db, 'campSettings/hero'), {
+    imageUrl: hero.imageUrl.trim(),
+    altText: (hero.altText ?? '').trim(),
+    useCustomImage: Boolean(hero.useCustomImage),
+    updatedAt: Date.now(),
+  });
+}
+
+export async function saveDepartmentsConfig(
+  departments: DepartmentConfig[]
+): Promise<void> {
   const services = getFirebaseServices();
   if (!services) throw new Error('Firebase is not configured.');
   const normalized = normalizeDepartmentsList(departments);
@@ -348,4 +426,22 @@ export async function saveDepartmentsConfig(departments: DepartmentConfig[]): Pr
     payload[dept.id] = dept;
   });
   await set(ref(services.db, 'campSettings/departments'), payload);
+}
+
+export async function saveDoctorNamesVisibility(showDoctorNames: boolean): Promise<void> {
+  const services = getFirebaseServices();
+  if (!services) throw new Error('Firebase is not configured.');
+  await set(ref(services.db, 'campSettings/showDoctorNames'), showDoctorNames);
+}
+
+export async function saveConfirmationMessageTemplate(
+  template: Pick<ConfirmationMessageTemplate, 'instructionsEn' | 'instructionsMl'>
+): Promise<void> {
+  const services = getFirebaseServices();
+  if (!services) throw new Error('Firebase is not configured.');
+  await set(ref(services.db, 'campSettings/confirmationMessage'), {
+    instructionsEn: template.instructionsEn.trim(),
+    instructionsMl: template.instructionsMl.trim(),
+    updatedAt: Date.now(),
+  });
 }

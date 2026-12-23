@@ -1,12 +1,13 @@
 import { useEffect, useState } from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
-import { Check, CheckCircle2, Copy, Download, RotateCcw, Share2 } from 'lucide-react';
+import { CheckCircle2, Download, RotateCcw, Share2 } from 'lucide-react';
 import { SUCCESS_MESSAGE_EN, SUCCESS_MESSAGE_ML, TRANSLATIONS } from '../i18n/translations';
 import {
   buildQrPayload,
   generateQrMatrixDataUrl,
   generateQrPassPng,
 } from '../lib/qrPass';
+import { UiverseLoader } from './UiverseLoader';
 import type { BannerConfig, Language, RegistrationRecord } from '../types/medicamp';
 
 interface RegistrationSuccessPassProps {
@@ -26,42 +27,29 @@ export function RegistrationSuccessPass({
   const shouldReduceMotion = useReducedMotion();
 
   const [qrImageUrl, setQrImageUrl] = useState<string>('');
-  const [copied, setCopied] = useState(false);
   const [shareNotice, setShareNotice] = useState<string | null>(null);
+  const [qrError, setQrError] = useState<string | null>(null);
   const [busyAction, setBusyAction] = useState<'download' | 'share' | null>(null);
 
   useEffect(() => {
     let active = true;
-    generateQrMatrixDataUrl(buildQrPayload(record)).then((url) => {
-      if (active) setQrImageUrl(url);
-    });
+    generateQrMatrixDataUrl(buildQrPayload(record))
+      .then((url) => {
+        if (active) setQrImageUrl(url);
+      })
+      .catch((error: unknown) => {
+        console.error('Could not generate registration QR preview:', error);
+        if (active) setQrError(copy.success.qrGenerationError);
+      });
     return () => {
       active = false;
     };
-  }, [record]);
-
-  const handleCopyId = async () => {
-    try {
-      await navigator.clipboard.writeText(record.registrationId);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2500);
-    } catch {
-      // Fallback selection copy
-      const el = document.createElement('textarea');
-      el.value = record.registrationId;
-      document.body.appendChild(el);
-      el.select();
-      document.execCommand('copy');
-      document.body.removeChild(el);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2500);
-    }
-  };
+  }, [copy.success.qrGenerationError, record]);
 
   const triggerPngDownload = (dataUrl: string) => {
     const link = document.createElement('a');
     link.href = dataUrl;
-    link.download = `MEDICAMP-${record.registrationId}.png`;
+    link.download = `Poomukham-${record.registrationId}.png`;
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
@@ -70,9 +58,12 @@ export function RegistrationSuccessPass({
   const handleDownloadQr = async () => {
     setBusyAction('download');
     setShareNotice(null);
+    setQrError(null);
     try {
       const { dataUrl } = await generateQrPassPng(record, banner, language);
       triggerPngDownload(dataUrl);
+    } catch {
+      setQrError(copy.success.qrGenerationError);
     } finally {
       setBusyAction(null);
     }
@@ -81,9 +72,10 @@ export function RegistrationSuccessPass({
   const handleShareQr = async () => {
     setBusyAction('share');
     setShareNotice(null);
+    setQrError(null);
     try {
       const { blob, dataUrl } = await generateQrPassPng(record, banner, language);
-      const file = new File([blob], `MEDICAMP-${record.registrationId}.png`, {
+      const file = new File([blob], `Poomukham-${record.registrationId}.png`, {
         type: 'image/png',
       });
 
@@ -94,13 +86,13 @@ export function RegistrationSuccessPass({
         navigator.canShare({ files: [file] })
       ) {
         await navigator.share({
-          title: `MEDICAMP Pass — ${record.registrationId}`,
+          title: `Poomukham Pass — ${record.registrationId}`,
           text: `${record.fullName} · ${record.registrationId}`,
           files: [file],
         });
       } else if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
         await navigator.share({
-          title: `MEDICAMP Pass — ${record.registrationId}`,
+          title: `Poomukham Pass — ${record.registrationId}`,
           text: `${copy.success.primaryMessage} (${record.registrationId})`,
         });
       } else {
@@ -111,9 +103,13 @@ export function RegistrationSuccessPass({
       if (err instanceof Error && err.name === 'AbortError') {
         // User dismissed share sheet intentionally
       } else {
-        const { dataUrl } = await generateQrPassPng(record, banner, language);
-        triggerPngDownload(dataUrl);
-        setShareNotice(copy.success.shareFallbackNotice);
+        try {
+          const { dataUrl } = await generateQrPassPng(record, banner, language);
+          triggerPngDownload(dataUrl);
+          setShareNotice(copy.success.shareFallbackNotice);
+        } catch {
+          setQrError(copy.success.qrGenerationError);
+        }
       }
     } finally {
       setBusyAction(null);
@@ -165,7 +161,9 @@ export function RegistrationSuccessPass({
                 className="h-52 w-52 rounded-lg border border-slate-200 bg-white p-2"
               />
             ) : (
-              <div className="h-52 w-52 animate-pulse rounded-lg bg-slate-200" />
+              <div className="flex h-52 w-52 items-center justify-center rounded-lg border border-slate-200 bg-white">
+                <UiverseLoader size="md" />
+              </div>
             )}
 
             <div className="mt-4">
@@ -202,7 +200,7 @@ export function RegistrationSuccessPass({
               </div>
               <div className="py-3">
                 <dt className="text-xs text-slate-500">{copy.success.departmentsLabel}</dt>
-                <dd className="mt-0.5 text-sm font-semibold text-slate-900">
+                <dd className="mt-0.5 max-w-full break-words text-sm font-semibold text-slate-900 [overflow-wrap:anywhere]">
                   {selectedDeptNames.join(' · ')}
                 </dd>
               </div>
@@ -210,29 +208,24 @@ export function RegistrationSuccessPass({
                 <dt className="text-xs text-slate-500">{copy.success.bloodDonorLabel}</dt>
                 <dd className="mt-0.5 text-sm font-semibold text-slate-900">
                   {record.bloodDonationWillingness === 'yes'
-                    ? `${copy.form.yes} (${record.bloodGroup ?? '—'})`
+                    ? copy.form.yes
                     : record.bloodDonationWillingness === 'maybe'
                       ? copy.form.maybe
                       : copy.form.no}
                 </dd>
               </div>
+              <div className="py-3">
+                <dt className="text-xs text-slate-500">{copy.success.bloodGroupLabel}</dt>
+                <dd className="mt-0.5 text-sm font-semibold text-slate-900">
+                  {!record.bloodGroup || record.bloodGroup === 'unknown'
+                    ? copy.form.bloodGroupUnknown
+                    : record.bloodGroup}
+                </dd>
+              </div>
             </dl>
 
             <div className="mt-6 space-y-3">
-              <div className="grid gap-3 sm:grid-cols-2">
-                <button
-                  type="button"
-                  onClick={handleCopyId}
-                  className="inline-flex min-h-[46px] items-center justify-center gap-2 whitespace-nowrap rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-900 transition-colors hover:border-teal-700 hover:bg-teal-50/50"
-                >
-                  {copied ? (
-                    <Check className="h-4 w-4 text-teal-700" aria-hidden="true" />
-                  ) : (
-                    <Copy className="h-4 w-4 text-slate-600" aria-hidden="true" />
-                  )}
-                  <span>{copied ? copy.success.copiedId : copy.success.copyId}</span>
-                </button>
-
+              <div className="grid gap-3">
                 <button
                   type="button"
                   disabled={busyAction === 'download'}
@@ -249,7 +242,7 @@ export function RegistrationSuccessPass({
                   type="button"
                   disabled={busyAction === 'share'}
                   onClick={handleShareQr}
-                  className="inline-flex min-h-[46px] items-center justify-center gap-2 whitespace-nowrap rounded-xl border border-slate-300 bg-slate-50 px-4 py-2.5 text-sm font-semibold text-slate-900 transition-colors hover:bg-slate-100 disabled:opacity-60"
+                  className="inline-flex min-h-[46px] items-center justify-center gap-2 whitespace-nowrap rounded-xl border border-slate-300 bg-slate-50 px-4 py-2.5 text-sm font-semibold text-slate-900 transition-colors hover:bg-slate-100 disabled:opacity-60 sm:col-span-2"
                 >
                   <Share2 className="h-4 w-4 text-teal-700" aria-hidden="true" />
                   <span>{copy.success.shareQr}</span>
@@ -268,6 +261,11 @@ export function RegistrationSuccessPass({
               {shareNotice && (
                 <p role="status" className="text-xs font-medium text-teal-800">
                   {shareNotice}
+                </p>
+              )}
+              {qrError && (
+                <p role="alert" className="text-xs font-medium text-rose-700">
+                  {qrError}
                 </p>
               )}
             </div>

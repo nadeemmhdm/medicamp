@@ -17,6 +17,7 @@ function makeValidInput(): RegistrationFormInput {
     gender: 'female',
     mobile: '9847012345',
     email: 'lakshmi@example.com',
+    houseName: 'Lakshmi Nivas',
     place: 'Ollur, Ward 10',
     emergencyContact: '',
     hasMedicalConditions: false,
@@ -25,7 +26,6 @@ function makeValidInput(): RegistrationFormInput {
     selectedDepartments: ['general-medicine'],
     bloodDonationWillingness: 'no',
     bloodGroup: 'O+',
-    privacyConsent: true,
   };
 }
 
@@ -40,6 +40,23 @@ describe('MEDICAMP validation & identifiers', () => {
   it('passes validation for complete valid input', () => {
     const errors = validateRegistrationForm(makeValidInput(), DEFAULT_DEPARTMENTS, 'en');
     expect(Object.keys(errors)).toHaveLength(0);
+  });
+
+  it('requires a house name and validates an optional alternate contact number', () => {
+    const input = makeValidInput();
+    input.houseName = '';
+    expect(validateRegistrationForm(input, DEFAULT_DEPARTMENTS, 'en').houseName).toBeTruthy();
+
+    input.houseName = 'Lakshmi Nivas';
+    input.emergencyContact = '12345';
+    expect(
+      validateRegistrationForm(input, DEFAULT_DEPARTMENTS, 'en').emergencyContact
+    ).toBeTruthy();
+
+    input.emergencyContact = '+91 98470 12345';
+    expect(
+      validateRegistrationForm(input, DEFAULT_DEPARTMENTS, 'en').emergencyContact
+    ).toBeUndefined();
   });
 
   it('enforces conditional medical details when hasMedicalConditions is true', () => {
@@ -80,8 +97,11 @@ describe('MEDICAMP validation & identifiers', () => {
     expect(validateRegistrationForm(input, DEFAULT_DEPARTMENTS, 'en').bloodGroup).toBeUndefined();
   });
 
-  it('generates formatted registration IDs, unique QR tokens, and deterministic dedupe keys', async () => {
-    expect(buildRegistrationId(42, 2026)).toBe('MC-2026-00042');
+  it('generates dated registration IDs starting at 2001, unique QR tokens, and deterministic dedupe keys', async () => {
+    const registeredAt = new Date(2026, 11, 20).getTime();
+    expect(buildRegistrationId(2001, registeredAt)).toBe('PH-201226-2001');
+    expect(buildRegistrationId(2002, registeredAt)).toBe('PH-201226-2002');
+    expect(() => buildRegistrationId(10000, registeredAt)).toThrow(RangeError);
     const t1 = generateSecureQrToken();
     const t2 = generateSecureQrToken();
     expect(t1).toMatch(/^MCQR-[0-9A-F]{32}$/);

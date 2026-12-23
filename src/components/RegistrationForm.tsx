@@ -1,11 +1,17 @@
 import { useState, type FormEvent } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
-import { AlertCircle, Check, HeartHandshake, Loader2, ShieldCheck } from 'lucide-react';
+import {
+  AlertCircle,
+  Check,
+  HeartHandshake,
+  Loader2,
+} from 'lucide-react';
 import { MEDICAL_CONDITION_OPTIONS } from '../data/defaults';
 import { MAX_DEPARTMENT_SELECTIONS, TRANSLATIONS } from '../i18n/translations';
 import { isFirebaseConfigured } from '../lib/firebase';
 import { validateRegistrationForm } from '../lib/validation';
 import { RegistrationServiceError, submitRegistration } from '../services/campService';
+import { UiverseLoader } from './UiverseLoader';
 import type {
   BloodDonationWillingness,
   BloodGroup,
@@ -21,6 +27,7 @@ import type {
 interface RegistrationFormProps {
   language: Language;
   departments: DepartmentConfig[];
+  showDoctorNames: boolean;
   onRegistrationComplete: (record: RegistrationRecord) => void;
 }
 
@@ -30,6 +37,7 @@ const INITIAL_INPUT: RegistrationFormInput = {
   gender: '',
   mobile: '',
   email: '',
+  houseName: '',
   place: '',
   emergencyContact: '',
   hasMedicalConditions: null,
@@ -38,7 +46,6 @@ const INITIAL_INPUT: RegistrationFormInput = {
   selectedDepartments: [],
   bloodDonationWillingness: '',
   bloodGroup: '',
-  privacyConsent: false,
 };
 
 const BLOOD_GROUPS: BloodGroup[] = ['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-', 'unknown'];
@@ -46,6 +53,7 @@ const BLOOD_GROUPS: BloodGroup[] = ['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 
 export function RegistrationForm({
   language,
   departments,
+  showDoctorNames,
   onRegistrationComplete,
 }: RegistrationFormProps) {
   const copy = TRANSLATIONS[language];
@@ -57,7 +65,9 @@ export function RegistrationForm({
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
 
-  const selectedCount = form.selectedDepartments.length;
+  const activeDepartments = departments.filter((department) => department.active);
+  const activeDepartmentIds = new Set(activeDepartments.map((department) => department.id));
+  const selectedCount = form.selectedDepartments.filter((id) => activeDepartmentIds.has(id)).length;
   const maxReached = selectedCount >= MAX_DEPARTMENT_SELECTIONS;
 
   const updateField = <K extends keyof RegistrationFormInput>(
@@ -67,7 +77,7 @@ export function RegistrationForm({
     setForm((prev) => {
       const next = { ...prev, [field]: value };
       if (hasAttemptedSubmit) {
-        setErrors(validateRegistrationForm(next, departments, language));
+        setErrors(validateRegistrationForm(next, activeDepartments, language));
       }
       return next;
     });
@@ -92,7 +102,7 @@ export function RegistrationForm({
       );
       return;
     }
-    if (form.selectedDepartments.length >= MAX_DEPARTMENT_SELECTIONS) {
+    if (selectedCount >= MAX_DEPARTMENT_SELECTIONS) {
       return;
     }
     updateField('selectedDepartments', [...form.selectedDepartments, deptId]);
@@ -105,7 +115,7 @@ export function RegistrationForm({
     setHasAttemptedSubmit(true);
     setSubmitError(null);
 
-    const validationErrors = validateRegistrationForm(form, departments, language);
+    const validationErrors = validateRegistrationForm(form, activeDepartments, language);
     setErrors(validationErrors);
 
     if (Object.keys(validationErrors).length > 0) {
@@ -116,7 +126,7 @@ export function RegistrationForm({
 
     setIsSubmitting(true);
     try {
-      const record = await submitRegistration(form, departments, language);
+      const record = await submitRegistration(form, activeDepartments, language);
       setForm(INITIAL_INPUT);
       setHasAttemptedSubmit(false);
       setErrors({});
@@ -125,8 +135,8 @@ export function RegistrationForm({
       if (err instanceof RegistrationServiceError) {
         if (err.code === 'FIREBASE_NOT_CONFIGURED') {
           setSubmitError(copy.form.firebaseMissingNotice);
-        } else if (err.code === 'DUPLICATE_REGISTRATION') {
-          setSubmitError(copy.form.duplicateError);
+        } else if (err.code === 'DATABASE_WRITE_REJECTED') {
+          setSubmitError(copy.form.databaseWriteRejectedError);
         } else {
           setSubmitError(copy.form.genericError);
         }
@@ -162,13 +172,6 @@ export function RegistrationForm({
                 {copy.form.subtitle}
               </p>
             </div>
-            <div className="shrink-0 font-mono text-xs font-semibold text-slate-600 tabular-nums">
-              <span>01 Personal</span>
-              <span aria-hidden="true" className="mx-1.5 text-slate-400">
-                ·
-              </span>
-              <span>02 Medical</span>
-            </div>
           </div>
 
           {!isFirebaseConfigured && (
@@ -183,10 +186,9 @@ export function RegistrationForm({
         </div>
 
         <form onSubmit={handleSubmit} noValidate className="divide-y divide-slate-200">
-          {/* SECTION 1: Participant Information */}
           <fieldset className="px-6 py-7 sm:px-10 sm:py-9">
-            <legend className="sr-only">{copy.form.step1Title}</legend>
-            <div className="mb-6">
+                <legend className="sr-only">{copy.form.step1Title}</legend>
+                <div className="mb-6">
               <h3 className="text-lg font-bold text-slate-900">{copy.form.step1Title}</h3>
               <p className="mt-1 text-xs text-slate-600 sm:text-sm">{copy.form.step1Desc}</p>
             </div>
@@ -322,6 +324,37 @@ export function RegistrationForm({
                 )}
               </div>
 
+              {/* House Name */}
+              <div className="lg:col-span-4">
+                <label
+                  htmlFor="mc-houseName"
+                  className="block text-sm font-semibold text-slate-800"
+                >
+                  {copy.form.houseNameLabel} <span className="text-rose-700">*</span>
+                </label>
+                <input
+                  id="mc-houseName"
+                  type="text"
+                  autoComplete="address-line1"
+                  required
+                  value={form.houseName}
+                  onChange={(e) => updateField('houseName', e.target.value)}
+                  placeholder={copy.form.houseNamePlaceholder}
+                  aria-invalid={Boolean(errors.houseName)}
+                  className={`mt-1.5 min-h-[46px] w-full rounded-xl border bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 ${
+                    errors.houseName
+                      ? 'border-rose-500 focus:ring-rose-500/20'
+                      : 'border-slate-300 focus:border-teal-700 focus:ring-teal-700/20'
+                  }`}
+                />
+                {errors.houseName && (
+                  <p role="alert" className="mt-1.5 flex items-center gap-1.5 text-xs font-medium text-rose-700">
+                    <AlertCircle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                    <span>{errors.houseName}</span>
+                  </p>
+                )}
+              </div>
+
               {/* Place / Ward */}
               <div className="lg:col-span-4">
                 <label
@@ -385,7 +418,7 @@ export function RegistrationForm({
                 )}
               </div>
 
-              {/* Emergency Contact (Optional) */}
+              {/* Another Contact Number (Optional) */}
               <div className="sm:col-span-2 lg:col-span-12">
                 <label
                   htmlFor="mc-emergency"
@@ -395,20 +428,28 @@ export function RegistrationForm({
                 </label>
                 <input
                   id="mc-emergency"
-                  type="text"
+                  type="tel"
+                  inputMode="tel"
+                  autoComplete="tel"
                   value={form.emergencyContact}
                   onChange={(e) => updateField('emergencyContact', e.target.value)}
                   placeholder={copy.form.emergencyPlaceholder}
+                  aria-invalid={Boolean(errors.emergencyContact)}
                   className="mt-1.5 min-h-[46px] w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-teal-700 focus:outline-none focus:ring-2 focus:ring-teal-700/20"
                 />
+                {errors.emergencyContact && (
+                  <p role="alert" className="mt-1.5 flex items-center gap-1.5 text-xs font-medium text-rose-700">
+                    <AlertCircle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                    <span>{errors.emergencyContact}</span>
+                  </p>
+                )}
               </div>
             </div>
           </fieldset>
 
-          {/* SECTION 2: Medical Profile, Departments & Blood Donation */}
           <fieldset className="px-6 py-7 sm:px-10 sm:py-9">
-            <legend className="sr-only">{copy.form.step2Title}</legend>
-            <div className="mb-6">
+                <legend className="sr-only">{copy.form.step2Title}</legend>
+                <div className="mb-6">
               <h3 className="text-lg font-bold text-slate-900">{copy.form.step2Title}</h3>
               <p className="mt-1 text-xs text-slate-600 sm:text-sm">{copy.form.step2Desc}</p>
             </div>
@@ -644,11 +685,12 @@ export function RegistrationForm({
                   aria-invalid={Boolean(errors.selectedDepartments)}
                   className="mt-3.5 grid gap-3 sm:grid-cols-2"
                 >
-                  {departments.map((dept) => {
+                  {activeDepartments.map((dept) => {
                     const isSelected = form.selectedDepartments.includes(dept.id);
-                    const isDisabled = !dept.active || (!isSelected && maxReached);
+                    const isDisabled = !isSelected && maxReached;
                     const deptName = language === 'ml' ? dept.nameMl : dept.nameEn;
-                    const docName = language === 'ml' ? dept.doctorMl : dept.doctorEn;
+                    const docName = (language === 'ml' ? dept.doctorMl : dept.doctorEn)?.trim();
+                    const showDoctor = showDoctorNames && Boolean(docName);
 
                     return (
                       <button
@@ -657,7 +699,7 @@ export function RegistrationForm({
                         data-testid={`dept-option-${dept.id}`}
                         aria-pressed={isSelected}
                         disabled={isDisabled}
-                        onClick={() => toggleDepartment(dept.id, dept.active)}
+                        onClick={() => toggleDepartment(dept.id, true)}
                         className={`flex min-h-[60px] items-start justify-between gap-3 rounded-xl border p-4 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700 ${
                           isSelected
                             ? 'border-teal-700 bg-teal-50/80 text-slate-950'
@@ -673,7 +715,9 @@ export function RegistrationForm({
                             <span>{dept.roomLabel}</span>
                           </div>
                           <div className="mt-1 text-sm font-semibold">{deptName}</div>
-                          <div className="mt-0.5 text-xs text-slate-600">{docName}</div>
+                          {showDoctor && (
+                            <div className="mt-0.5 text-xs text-slate-600">{docName}</div>
+                          )}
                         </div>
 
                         <span
@@ -691,6 +735,12 @@ export function RegistrationForm({
                   })}
                 </div>
 
+                {activeDepartments.length === 0 && (
+                  <p role="status" className="mt-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+                    {copy.form.noActiveDepartments}
+                  </p>
+                )}
+
                 {errors.selectedDepartments && (
                   <p role="alert" className="mt-2 flex items-center gap-1.5 text-xs font-medium text-rose-700">
                     <AlertCircle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
@@ -698,43 +748,11 @@ export function RegistrationForm({
                   </p>
                 )}
               </div>
-
-              {/* Privacy Consent */}
-              <div className="border-t border-slate-200 pt-7">
-                <label
-                  className={`flex min-h-[48px] cursor-pointer items-start gap-3 rounded-xl border p-4 transition-colors ${
-                    errors.privacyConsent
-                      ? 'border-rose-400 bg-rose-50/40'
-                      : form.privacyConsent
-                        ? 'border-teal-700 bg-teal-50/40'
-                        : 'border-slate-200 bg-slate-50/60'
-                  }`}
-                >
-                  <input
-                    id="mc-privacy-consent"
-                    type="checkbox"
-                    checked={form.privacyConsent}
-                    onChange={(e) => updateField('privacyConsent', e.target.checked)}
-                    aria-invalid={Boolean(errors.privacyConsent)}
-                    className="mt-1 h-4 w-4 shrink-0 rounded border-slate-300 text-teal-700 focus:ring-teal-700"
-                  />
-                  <span className="text-xs leading-relaxed text-slate-700 sm:text-sm">
-                    {copy.form.privacyConsentText}
-                  </span>
-                </label>
-
-                {errors.privacyConsent && (
-                  <p role="alert" className="mt-2 flex items-center gap-1.5 text-xs font-medium text-rose-700">
-                    <AlertCircle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                    <span>{errors.privacyConsent}</span>
-                  </p>
-                )}
-              </div>
             </div>
           </fieldset>
 
-          {/* Submit Footer */}
-          <div className="bg-slate-50/70 px-6 py-6 sm:px-10 sm:py-8">
+          {/* Step Footer Navigation & Submit */}
+          <div className="bg-slate-50/70 px-6 py-6 sm:px-10 sm:py-7">
             {hasAttemptedSubmit && hasErrors && (
               <div
                 role="alert"
@@ -755,12 +773,7 @@ export function RegistrationForm({
               </div>
             )}
 
-            <div className="flex flex-col items-stretch justify-between gap-4 sm:flex-row sm:items-center">
-              <div className="flex items-center gap-2 text-xs text-slate-600">
-                <ShieldCheck className="h-4 w-4 shrink-0 text-teal-700" aria-hidden="true" />
-                <span>{copy.footer.privacyLine}</span>
-              </div>
-
+            <div className="flex justify-end">
               <button
                 type="submit"
                 disabled={isSubmitting}
@@ -774,6 +787,19 @@ export function RegistrationForm({
           </div>
         </form>
       </motion.div>
+
+      <AnimatePresence>
+        {isSubmitting && (
+          <motion.div
+            initial={shouldReduceMotion ? false : { opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={shouldReduceMotion ? undefined : { opacity: 0 }}
+            transition={{ duration: 0.18 }}
+          >
+            <UiverseLoader overlay size="md" label={copy.form.submittingButton} />
+          </motion.div>
+        )}
+      </AnimatePresence>
     </section>
   );
 }

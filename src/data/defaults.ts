@@ -1,21 +1,24 @@
 import type { BannerConfig, DepartmentConfig, MedicalConditionKey } from '../types/medicamp';
+import defaultBannerImage from '../assets/images/hero_medicamp_banner_optimized.jpg';
+import careConsultationImage from '../assets/images/camp_care_consultation_1797515893970.jpg';
 
-export const DEFAULT_BANNER_IMAGE = '/src/assets/images/hero_medicamp_banner_1797515891919.jpg';
-export const CARE_CONSULTATION_IMAGE = '/src/assets/images/camp_care_consultation_1797515893970.jpg';
+export const DEFAULT_BANNER_IMAGE = defaultBannerImage;
+export const CARE_CONSULTATION_IMAGE = careConsultationImage;
+export const DEFAULT_HERO_IMAGE = '/assets/aistudio/image_0d2949f8.png';
 
 export const DEFAULT_BANNER_CONFIG: BannerConfig = {
   titleEn: 'Community Multi-Specialty Medical Camp 2026',
   titleMl: 'സൗജന്യ മൾട്ടി-സ്പെഷ്യാലിറ്റി മെഡിക്കൽ ക്യാമ്പ് 2026',
   subtitleEn:
-    'Free specialist consultations, essential diagnostic screenings, medicine guidance, and voluntary blood donor registry for families across the community.',
+    'Poomukham Charitable Trust, in association with Malankara Medical Mission, presents a Mega Medical Camp.',
   subtitleMl:
     'വിദഗ്ധ ഡോക്ടർമാരുടെ സൗജന്യ പരിശോധന, പ്രാഥമിക ലാബ് പരിശോധനകൾ, മരുന്ന് മാർഗ്ഗനിർദ്ദേശം, സന്നദ്ധ രക്തദാന രജിസ്ട്രേഷൻ എന്നിവ ഒറ്റ വേദിയിൽ.',
-  dateEn: 'Sunday, 18 January 2026',
-  dateMl: '2026 ജനുവരി 18, ഞായറാഴ്ച',
-  venueEn: 'Town Community Pavilion, Thrissur',
-  venueMl: 'ടൗൺ കമ്മ്യൂണിറ്റി പവിലിയൻ, തൃശ്ശൂർ',
-  hoursEn: '8:30 AM – 2:00 PM',
-  hoursMl: 'രാവിലെ 8:30 – ഉച്ചയ്ക്ക് 2:00',
+  dateEn: 'Sunday, January 10, 2027',
+  dateMl: '2027 ജനുവരി 10, ഞായറാഴ്ച',
+  venueEn: 'Kochanoor Government Higher Secondary School, Kochanoor',
+  venueMl: 'കൊച്ചനൂർ ഗവ. ഹയർ സെക്കൻഡറി സ്കൂൾ, കൊച്ചനൂർ',
+  hoursEn: '9:00 AM - 1:00 PM',
+  hoursMl: 'രാവിലെ 9 മണി മുതൽ ഉച്ചയ്ക്ക് 1 മണി വരെ',
   ctaEn: 'Complete Registration',
   ctaMl: 'രജിസ്ട്രേഷൻ ആരംഭിക്കുക',
   imageUrl: DEFAULT_BANNER_IMAGE,

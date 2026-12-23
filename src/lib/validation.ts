@@ -62,8 +62,16 @@ export function validateRegistrationForm(
     errors.email = v.emailInvalid;
   }
 
+  if (input.houseName.trim().length < 2) {
+    errors.houseName = v.houseNameRequired;
+  }
+
   if (input.place.trim().length < 2) {
     errors.place = v.placeRequired;
+  }
+
+  if (input.emergencyContact.trim() && !isValidIndianMobile(input.emergencyContact)) {
+    errors.emergencyContact = v.emergencyContactInvalid;
   }
 
   if (input.hasMedicalConditions === null) {
@@ -92,16 +100,30 @@ export function validateRegistrationForm(
     errors.bloodDonationWillingness = v.bloodDonationRequired;
   }
 
-  if (!input.privacyConsent) {
-    errors.privacyConsent = v.privacyRequired;
-  }
-
   return errors;
 }
 
-export function buildRegistrationId(sequence: number, year = new Date().getFullYear()): string {
-  const padded = String(Math.max(1, Math.floor(sequence))).padStart(5, '0');
-  return `MC-${year}-${padded}`;
+export function buildRegistrationId(sequence: number, registeredAt: number): string {
+  if (!Number.isSafeInteger(sequence) || sequence < 1) {
+    throw new RangeError('Registration sequence must be a positive safe integer.');
+  }
+
+  if (sequence < 2001 || sequence > 9999) {
+    throw new RangeError('The four-digit registration ID sequence is exhausted.');
+  }
+
+  const registeredDate = new Date(registeredAt);
+  if (Number.isNaN(registeredDate.getTime())) {
+    throw new RangeError('Registration date is invalid.');
+  }
+
+  const datePart = [
+    String(registeredDate.getDate()).padStart(2, '0'),
+    String(registeredDate.getMonth() + 1).padStart(2, '0'),
+    String(registeredDate.getFullYear()).slice(-2),
+  ].join('');
+
+  return `PH-${datePart}-${String(sequence).padStart(4, '0')}`;
 }
 
 export function generateSecureQrToken(): string {

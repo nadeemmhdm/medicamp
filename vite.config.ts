@@ -38,7 +38,12 @@ export default defineConfig(() => {
     ],
 
     optimizeDeps: {
-      include: ['react', 'react-dom', 'react-dom/client', 'lucide-react'],
+      include: [
+        'react',
+        'react-dom',
+        'react-dom/client',
+        'lucide-react',
+      ],
     },
 
     resolve: {
@@ -53,24 +58,8 @@ export default defineConfig(() => {
       watch: process.env.DISABLE_HMR === 'true' ? null : {},
     },
 
-    // Production build optimization
     build: {
-      rolldownOptions: {
-        output: {
-          codeSplitting: {
-            groups: [
-              {
-                name: 'react-vendor',
-                test: /node_modules\/(react|react-dom)\//,
-              },
-              {
-                name: 'vendor',
-                test: /node_modules/,
-              },
-            ],
-          },
-        },
-      },
+      chunkSizeWarningLimit: 1000,
     },
   };
 });

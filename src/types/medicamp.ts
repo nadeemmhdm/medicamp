@@ -8,6 +8,36 @@ export type BloodGroup = 'A+' | 'A-' | 'B+' | 'B-' | 'AB+' | 'AB-' | 'O+' | 'O-'
 
 export type RegistrationStatus = 'registered' | 'checked_in' | 'completed';
 
+export type ConfirmationStatus = 'pending' | 'confirmed' | 'verified';
+
+export interface ConfirmationRegistrationData {
+  registration_id: string;
+  full_name: string;
+  age: number;
+  gender: GenderOption;
+  whatsapp_number: string;
+  camp_date: string;
+}
+
+export interface RegistrationConfirmation {
+  id: string;
+  full_name: string;
+  whatsapp_number: string;
+  registration_data: ConfirmationRegistrationData;
+  status: ConfirmationStatus;
+  link_active: boolean;
+  verified_at?: number;
+  instructions_en: string;
+  instructions_ml: string;
+  qr_code_url_or_data: string;
+}
+
+export interface ConfirmationMessageTemplate {
+  instructionsEn: string;
+  instructionsMl: string;
+  updatedAt?: number;
+}
+
 export type MedicalConditionKey =
   | 'diabetes'
   | 'hypertension'
@@ -49,9 +79,43 @@ export interface DepartmentConfig {
   active: boolean;
 }
 
+export interface CampAnnouncement {
+  id: string;
+  title: string;
+  titleMl?: string;
+  description?: string;
+  descriptionMl?: string;
+  date?: string;
+  dateMl?: string;
+  venue?: string;
+  venueMl?: string;
+  hours?: string;
+  hoursMl?: string;
+  imageUrl?: string;
+  status?: 'open' | 'upcoming' | 'closed';
+  registrationOpen?: boolean;
+  additionalInfo?: string;
+  additionalInfoMl?: string;
+  visible?: boolean;
+  order?: number;
+  updatedAt?: number;
+}
+
+export interface HeroConfig {
+  imageUrl: string;
+  altText?: string;
+  useCustomImage: boolean;
+  updatedAt?: number;
+}
+
 export interface CampSettings {
   banner: BannerConfig;
   departments: DepartmentConfig[];
+  confirmationMessage?: ConfirmationMessageTemplate;
+  showDoctorNames?: boolean;
+  hero?: HeroConfig;
+  hasLiveBanner?: boolean;
+  announcements?: CampAnnouncement[];
 }
 
 export interface RegistrationFormInput {
@@ -60,6 +124,7 @@ export interface RegistrationFormInput {
   gender: GenderOption | '';
   mobile: string;
   email: string;
+  houseName: string;
   place: string;
   emergencyContact: string;
   hasMedicalConditions: boolean | null;
@@ -68,7 +133,6 @@ export interface RegistrationFormInput {
   selectedDepartments: string[];
   bloodDonationWillingness: BloodDonationWillingness | '';
   bloodGroup: BloodGroup | '';
-  privacyConsent: boolean;
 }
 
 export interface RegistrationRecord {
@@ -80,6 +144,7 @@ export interface RegistrationRecord {
   gender: GenderOption;
   mobile: string;
   email?: string;
+  houseName?: string;
   place: string;
   emergencyContact?: string;
   hasMedicalConditions: boolean;
@@ -90,7 +155,6 @@ export interface RegistrationRecord {
   selectedDepartmentNamesMl: string[];
   bloodDonationWillingness: BloodDonationWillingness;
   bloodGroup?: BloodGroup;
-  privacyConsent: true;
   status: RegistrationStatus;
   language: Language;
   campEdition: string;
@@ -103,12 +167,13 @@ export interface FormValidationErrors {
   gender?: string;
   mobile?: string;
   email?: string;
+  houseName?: string;
   place?: string;
+  emergencyContact?: string;
   conditionsRequired?: string;
   hasMedicalConditions?: string;
   medicalConditions?: string;
   selectedDepartments?: string;
   bloodDonationWillingness?: string;
   bloodGroup?: string;
-  privacyConsent?: string;
 }
